@@ -2,7 +2,7 @@
 
 ## Project shape
 
-This repository is a collection of standalone Python automation scripts, not a single packaged application. Most work happens in top-level executable files such as `crawl`, `image_generator`, `image_api`, `upscale_image`, `monitor_swap`, and `send_email`. Shared helper code lives in `my-libs/` and is imported as a loose utility library rather than a formal Python package.
+This repository is a collection of standalone Python and shell automation scripts, not a single packaged application. Most work happens in top-level executable files such as `crawl.py`, `image_generator.py`, `image_api.py`, `upscale_image.py`, `monitor_swap.sh`, and `send_email.sh`. Shared helper code lives in `my-libs/` and is imported as a loose utility library rather than a formal Python package.
 
 The repo is intentionally modular: each script owns its own runtime requirements, CLI flags, and environment/config expectations. The main architectural unit is the individual script plus any local helper modules it references.
 
@@ -12,26 +12,26 @@ There is no repo-wide build system, test runner, or lint configuration checked i
 
 Use the script entrypoints directly for validation and smoke checks:
 
-- `python3 ./crawl --help`
-- `python3 ./image_generator --help`
-- `python3 ./image_api --help`
-- `python3 ./upscale_image --help`
-- `python3 ./monitor_swap --help`
-- `python3 ./send_email --help`
+- `python3 ./crawl.py --help`
+- `python3 ./image_generator.py --help`
+- `python3 ./image_api.py --help`
+- `python3 ./upscale_image.py --help`
+- `bash ./monitor_swap.sh --help`
+- `sh ./send_email.sh --help`
 
 If a script needs shared helpers, run it with the repo's helper directory on `PYTHONPATH`:
 
-- `PYTHONPATH=./my-libs python3 ./image_generator --help`
+- `PYTHONPATH=./my-libs python3 ./image_generator.py --help`
 
 There are no project-wide `pytest`, `ruff`, `black`, `mypy`, or `make test` commands in this repo as checked-in configuration.
 
 ## High-level architecture
 
 - `my-libs/` contains shared utility modules such as `fabs_lib.py`, `fabs_lib_common.py`, and `fabs_lib_playwright.py`. These include logging, text normalization, temp-file helpers, and browser automation helpers used by multiple scripts.
-- `image_api` is a small FastAPI service that shells out to `image_generator` and returns generated image data (base64 payloads or JPEG content). It runs on `0.0.0.0:8000` by default and expects `image_generator` to be available beside it.
-- `crawl` is a website crawler/analyzer that can parse sitemaps, honor robots.txt, discover candidate paths, and optionally analyze pages using local Ollama models. It is intentionally a self-contained CLI with a lot of argument handling and network analysis logic.
-- Browser-heavy scripts such as `upscale_image` and `image_generator` use Playwright/Camoufox-style automation and often depend on a local proxy at `http://localhost:666` plus values read from `.env`/the environment.
-- `monitor_swap`, `update_time`, and `send_email` are host-side or privileged automation scripts; they are operational tools rather than library code.
+- `image_api.py` is a small FastAPI service that shells out to `image_generator.py` and returns generated image data (base64 payloads or JPEG content). It runs on `0.0.0.0:8000` by default and expects `image_generator.py` to be available beside it.
+- `crawl.py` is a website crawler/analyzer that can parse sitemaps, honor robots.txt, discover candidate paths, and optionally analyze pages using local Ollama models. It is intentionally a self-contained CLI with a lot of argument handling and network analysis logic.
+- Browser-heavy scripts such as `upscale_image.py` and `image_generator.py` use Playwright/Camoufox-style automation and often depend on a local proxy at `http://localhost:666` plus values read from `.env`/the environment.
+- `monitor_swap.sh`, `update_time.sh`, and `send_email.sh` are host-side or privileged automation scripts; they are operational tools rather than library code.
 
 ## Key conventions specific to this repo
 

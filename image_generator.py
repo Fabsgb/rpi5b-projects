@@ -112,7 +112,7 @@ def upscale_image(
     deadline: float,
     upscale_timeout: float,
 ) -> bytes:
-    """Send an image to /home/server/scripts/upscale_image for upscaling.
+    """Send an image to /home/server/scripts/upscale_image.py for upscaling.
 
     Runs in a worker thread so image generation can continue while the
     external script runs. Returns the upscaled image bytes decoded from the
@@ -122,7 +122,7 @@ def upscale_image(
     the per-image timeout expires, or OperationTimeoutError if the global
     deadline expires.
     """
-    command = [path.join(Path(__file__).parent, "upscale_image"), "-b64"]
+    command = [path.join(Path(__file__).parent, "upscale_image.py"), "-b64"]
     if gui:
         command.append("--gui")
     global_remaining = remaining_time(deadline)

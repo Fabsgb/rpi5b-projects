@@ -23,7 +23,7 @@ class LiveImageGeneration(unittest.TestCase):
             result = subprocess.run(
                 [
                     sys.executable,
-                    str(ROOT / "image_generator"),
+                    str(ROOT / "image_generator.py"),
                     "--prompt",
                     prompt,
                     "--amount",

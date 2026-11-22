@@ -77,10 +77,10 @@ class FakeOption:
 class ImageWorkflowChecks(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.generator = load_script("image_generator", "image_generator_workflow")
-        cls.upscaler = load_script("upscale_image", "upscale_image_workflow")
-        cls.info_script = load_script("get_image_infos", "get_image_infos_workflow")
-        cls.api = load_script("image_api", "image_api_workflow")
+        cls.generator = load_script("image_generator.py", "image_generator_workflow")
+        cls.upscaler = load_script("upscale_image.py", "upscale_image_workflow")
+        cls.info_script = load_script("get_image_infos.py", "get_image_infos_workflow")
+        cls.api = load_script("image_api.py", "image_api_workflow")
 
     def _run_generator(
         self,
@@ -115,7 +115,7 @@ class ImageWorkflowChecks(unittest.TestCase):
             patch.object(module, "subprocess_run") as preview,
             patch.object(module, "timed_input", return_value="yes"),
             patch.object(module, "output", side_effect=lambda value, **_kwargs: image_output.append(value)),
-            patch.object(sys, "argv", ["image_generator", *args]),
+            patch.object(sys, "argv", ["image_generator.py", *args]),
             contextlib.redirect_stdout(io.StringIO()),
             contextlib.redirect_stderr(io.StringIO()),
         ):
@@ -226,7 +226,7 @@ class ImageWorkflowChecks(unittest.TestCase):
                     sys,
                     "argv",
                     [
-                        "image_generator",
+                        "image_generator.py",
                         "--prompt", "test",
                         "--list",
                     ],
@@ -254,7 +254,7 @@ class ImageWorkflowChecks(unittest.TestCase):
                 patch.object(module, "browse", return_value=(True, b"upscaled-image")) as browse,
                 patch.object(module, "subprocess_run") as preview,
                 patch.object(sys, "argv", [
-                    "upscale_image",
+                    "upscale_image.py",
                     "--image", str(input_path),
                     "--gui",
                     "--proxy", "false",
@@ -286,7 +286,7 @@ class ImageWorkflowChecks(unittest.TestCase):
                 patch.object(module, "output", side_effect=returned.append),
                 patch.object(module, "stdin", io.StringIO(encoded)),
                 patch.object(sys, "argv", [
-                    "upscale_image",
+                    "upscale_image.py",
                     "--timeout", "5",
                     "--preview",
                     "--base64",
@@ -376,12 +376,12 @@ class ImageWorkflowChecks(unittest.TestCase):
                     patch.object(
                         sys,
                         "argv",
-                        ["get_image_infos"] + (["--gui"] if gui else []),
+                        ["get_image_infos.py"] + (["--gui"] if gui else []),
                     ),
                     contextlib.redirect_stdout(io.StringIO()),
                     contextlib.redirect_stderr(io.StringIO()),
                 ):
-                    runpy.run_path(str(ROOT / "get_image_infos"), run_name="__main__")
+                    runpy.run_path(str(ROOT / "get_image_infos.py"), run_name="__main__")
                 self.assertEqual(start.call_args.kwargs["headless"], expected_headless)
                 self.assertTrue((root / "styles.txt").is_file())
 

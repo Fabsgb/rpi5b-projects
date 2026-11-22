@@ -29,17 +29,17 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 PYTHON_SCRIPTS = (
-    "auto_report_f2b_email",
-    "crawl",
-    "get_image_infos",
-    "image_api",
-    "image_generator",
-    "upscale_image",
+    "auto_report_f2b_email.py",
+    "crawl.py",
+    "get_image_infos.py",
+    "image_api.py",
+    "image_generator.py",
+    "upscale_image.py",
 )
 SHELL_CHECKS = {
-    "send_email": "sh",
-    "monitor_swap": "bash",
-    "update_time": "bash",
+    "send_email.sh": "sh",
+    "monitor_swap.sh": "bash",
+    "update_time.sh": "bash",
 }
 
 
@@ -98,7 +98,7 @@ class HealthChecks(TestCase):
                     }
                 )
                 result = run(
-                    ["bash", str(ROOT / "monitor_swap")],
+                    ["bash", str(ROOT / "monitor_swap.sh")],
                     env=env,
                     capture_output=True,
                     text=True,
@@ -113,12 +113,12 @@ class HealthChecks(TestCase):
                     )
 
     def test_safe_cli_help(self):
-        result = run_script("upscale_image", "--help")
+        result = run_script("upscale_image.py", "--help")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("usage:", result.stdout.lower())
 
         result = run_script(
-            "image_generator", "--override", "--i-know-what-i-am-doing", "--help"
+            "image_generator.py", "--override", "--i-know-what-i-am-doing", "--help"
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("--upscale-timeout", result.stdout)
@@ -128,13 +128,13 @@ class HealthChecks(TestCase):
         path.insert(0, str(ROOT / "my-libs"))
         try:
             help_output = StringIO()
-            with patch("sys.argv", ["get_image_infos", "--gui", "--help"]), patch(
+            with patch("sys.argv", ["get_image_infos.py", "--gui", "--help"]), patch(
                 "os.makedirs"
             ), patch("os.system"), redirect_stdout(help_output), redirect_stderr(
                 StringIO()
             ):
                 with self.assertRaises(SystemExit) as exit_info:
-                    run_path(str(ROOT / "get_image_infos"), run_name="__main__")
+                    run_path(str(ROOT / "get_image_infos.py"), run_name="__main__")
             self.assertEqual(exit_info.exception.code, 0)
             self.assertIn("--gui", help_output.getvalue())
         finally:
@@ -143,7 +143,7 @@ class HealthChecks(TestCase):
     def test_image_generator_accepts_options_before_safe_timeout_rejection(self):
         with TemporaryDirectory() as output_dir:
             result = run_script(
-                "image_generator",
+                "image_generator.py",
                 "--prompt", "test",
                 "--negative-prompt", "test",
                 "--shape", "square",
@@ -167,7 +167,7 @@ class HealthChecks(TestCase):
 
     def test_image_generator_list_override_conflict_is_reported_without_browser(self):
         result = run_script(
-            "image_generator",
+            "image_generator.py",
             "--prompt", "test",
             "--override",
             "--i-know-what-i-am-doing",
@@ -178,7 +178,7 @@ class HealthChecks(TestCase):
 
     def test_image_generator_base64_info_file_conflict_is_reported(self):
         result = run_script(
-            "image_generator",
+            "image_generator.py",
             "--prompt", "test",
             "--override",
             "--i-know-what-i-am-doing",
@@ -191,7 +191,7 @@ class HealthChecks(TestCase):
     def test_upscale_accepts_options_before_safe_timeout_rejection(self):
         with TemporaryDirectory() as output_dir:
             result = run_script(
-                "upscale_image",
+                "upscale_image.py",
                 "--image", "test",
                 "--gui",
                 "--proxy", "false",
@@ -206,7 +206,7 @@ class HealthChecks(TestCase):
     def test_upscale_output_modes_are_mutually_exclusive(self):
         with TemporaryDirectory() as output_dir:
             result = run_script(
-                "upscale_image",
+                "upscale_image.py",
                 "--image", "test",
                 "--base64",
                 "--output-dir", output_dir,
