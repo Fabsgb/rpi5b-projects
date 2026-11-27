@@ -60,10 +60,11 @@ def start_browser(
     *,
     headless: bool,
     proxy: str | bool | None = "http://localhost:666",
+    humanize: bool = True,
 ) -> Camoufox:
     """Create the standard humanized Camoufox browser context manager."""
     return Camoufox(
-        humanize=True,
+        humanize=humanize,
         headless=headless,
         proxy={"server": proxy} if isinstance(proxy, str) else None,
     )

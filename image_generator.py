@@ -45,7 +45,6 @@ from random import uniform
 from dotenv import load_dotenv
 from pathlib import Path
 
-from camoufox import DefaultAddons
 from colorama import init
 from playwright.sync_api import Browser, BrowserContext, TimeoutError as PlaywrightTimeoutError
 from sympy import Symbol, sympify
@@ -611,7 +610,8 @@ def run() -> None:
             if not output_dir.endswith(".jpg"):
                 output_dir = path.join(output_dir, "image.jpg")
             makedirs(path.dirname(output_dir), exist_ok=True)
-            chmod(tmp_path, 0o2700)
+            if not args.output_dir:
+                chmod(tmp_path, 0o2700)
         else:
             output_dir = "None"
 

@@ -18,7 +18,7 @@
 #
 from __future__ import annotations
 
-from argparse import ArgumentParser, ArgumentTypeError
+from argparse import ArgumentParser
 from math import isfinite
 from sys import exit as bye, stdin
 from subprocess import run as subprocess_run
