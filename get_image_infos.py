@@ -25,7 +25,7 @@ from colorama import init
 from playwright.sync_api import Browser
 
 from fabs_lib_common import log_event
-from fabs_lib_image_gemeration import prepare_image_site
+from fabs_lib_image_generation import prepare_image_site
 from fabs_lib_playwright import start_browser
 
 def run(camoufox: Browser) -> None:

@@ -18,6 +18,8 @@
 #
 from __future__ import annotations
 
+from sys import exit as bye
+
 from playwright.sync_api import Page, TimeoutError as PlaywrightTimeoutError
 
 from fabs_lib_common import log_event
@@ -130,3 +132,7 @@ def prepare_image_site(page: Page, *, deadline: float | None = None) -> None:
                 "element => element.click()",
                 timeout=remaining_timeout_ms(deadline),
             )
+
+if __name__ == "__main__":
+    print("This is a library and not intended for direct execution. Please use import if you want to use its functions.")
+    bye(1)

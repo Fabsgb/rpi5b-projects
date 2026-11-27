@@ -21,7 +21,7 @@ from __future__ import annotations
 from math import isfinite
 from os import name as os_name
 from select import select
-from sys import stdin, stdout
+from sys import stdin, stdout, exit as bye
 from time import monotonic, sleep
 from typing import Literal
 
@@ -116,3 +116,8 @@ def timed_input(prompt: str, timeout: float) -> str | None:
         return None
 
     return stdin.readline().rstrip("\r\n")
+
+
+if __name__ == "__main__":
+    print("This is a library and not intended for direct execution. Please use import if you want to use its functions.")
+    bye(1)

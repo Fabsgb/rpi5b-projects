@@ -60,7 +60,7 @@ from fabs_lib_playwright import (
     remaining_timeout_ms,
     start_browser,
 )
-from fabs_lib_image_gemeration import prepare_image_site
+from fabs_lib_image_generation import prepare_image_site
 
 
 def unix_sec() -> str:

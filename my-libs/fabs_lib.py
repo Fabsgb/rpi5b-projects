@@ -22,7 +22,7 @@ can use these basic utilities without importing those optional dependencies.
 #
 from __future__ import annotations
 
-from sys import stderr, stdout
+from sys import stderr, stdout, exit as bye
 from unicodedata import normalize, combining
 from datetime import datetime
 from os import chmod, environ
@@ -101,3 +101,8 @@ def tmp_path(application: str) -> str:
         raise NotImplementedError(f"{platform} has not been implemented yet!")
 
     return path_tmp
+
+
+if __name__ == "__main__":
+    print("This is a library and not intended for direct execution. Please use import if you want to use its functions.")
+    bye(1)

@@ -22,6 +22,7 @@ from random import uniform
 from time import monotonic, sleep
 from typing import Callable, Literal
 from urllib import request
+from sys import exit as bye
 
 from camoufox.sync_api import Camoufox
 from playwright.sync_api import Frame, Locator, Page
@@ -138,3 +139,8 @@ def human_typing(*, locator: Locator, text: str, min_delay: float = 0.08, max_de
     for char in text:
         locator.press_sequentially(char)
         sleep(uniform(min_delay, max_delay))
+
+
+if __name__ == "__main__":
+    print("This is a library and not intended for direct execution. Please use import if you want to use its functions.")
+    bye(1)
