@@ -342,7 +342,7 @@ class ImageWorkflowChecks(unittest.TestCase):
 
     def test_image_info_entrypoint_toggles_headless_and_gui(self):
         helper_browser = sys.modules["fabs_lib_playwright"]
-        helper_generation = sys.modules["fabs_lib_image_gemeration"]
+        helper_generation = sys.modules["fabs_lib_image_generation"]
 
         class FakeFrame:
             def locator(self, _selector):
