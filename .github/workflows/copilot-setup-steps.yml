@@ -1,0 +1,39 @@
+name: Copilot Setup Steps
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/copilot-setup-steps.yml
+      - .github/lsp.json
+  pull_request:
+    paths:
+      - .github/workflows/copilot-setup-steps.yml
+      - .github/lsp.json
+
+jobs:
+  copilot-setup-steps:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install Python dependencies for local checks
+        run: >-
+          python -m pip install
+          requests beautifulsoup4 python-dotenv colorama playwright camoufox
+          fuzzy-match sympy fastapi httpx
+      - name: Install Pyright
+        run: npm install --global pyright
+      - name: Run local tests
+        run: PYTHONPATH=./my-libs python -m unittest tests.test_health_checks tests.test_image_workflows
+      - name: Compile Python sources
+        run: python -m compileall -q .
+      - name: Check shell syntax
+        run: bash -n monitor_swap.sh update_time.sh && sh -n send_email.sh
