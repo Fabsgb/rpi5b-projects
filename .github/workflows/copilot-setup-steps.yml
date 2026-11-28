@@ -3,13 +3,7 @@ name: Copilot Setup Steps
 on:
   workflow_dispatch:
   push:
-    paths:
-      - .github/workflows/copilot-setup-steps.yml
-      - .github/lsp.json
   pull_request:
-    paths:
-      - .github/workflows/copilot-setup-steps.yml
-      - .github/lsp.json
 
 jobs:
   copilot-setup-steps:
@@ -18,6 +12,8 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v5
+      - name: Create test environment file
+        run: cp .env.example .env
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"

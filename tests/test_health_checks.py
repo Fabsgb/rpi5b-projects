@@ -60,6 +60,21 @@ def run_script(script: str, *args: str) -> CompletedProcess[str]:
 
 
 class HealthChecks(TestCase):
+    def test_ci_environment_template_has_required_keys(self):
+        required_keys = {
+            "SMTP_PASSWORD",
+            "domain",
+            "gen_url",
+            "upscale_url",
+        }
+        template = (ROOT / ".env.example").read_text(encoding="utf-8")
+        keys = {
+            line.split("=", 1)[0].strip()
+            for line in template.splitlines()
+            if line.strip() and not line.lstrip().startswith("#")
+        }
+        self.assertTrue(required_keys.issubset(keys))
+
     def test_python_scripts_parse(self):
         helper_scripts = tuple(
             str(path.relative_to(ROOT))

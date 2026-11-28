@@ -1,0 +1,43 @@
+name: Local checks
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Create test environment file
+        run: cp .env.example .env
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install \
+            requests beautifulsoup4 python-dotenv colorama playwright camoufox \
+            fuzzy-match sympy fastapi httpx
+
+      - name: Install Pyright
+        run: npm install --global pyright
+
+      - name: Run local tests
+        run: PYTHONPATH=./my-libs python -m unittest tests.test_health_checks tests.test_image_workflows
+
+      - name: Compile Python sources
+        run: python -m compileall -q .
+
+      - name: Check shell syntax
+        run: bash -n monitor_swap.sh update_time.sh && sh -n send_email.sh
