@@ -6,7 +6,7 @@ on:
 
 jobs:
   checks:
-    runs-on: ubuntu-latest
+    runs-on: codeberg-medium
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
