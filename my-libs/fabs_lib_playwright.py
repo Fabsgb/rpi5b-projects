@@ -143,4 +143,4 @@ def human_typing(*, locator: Locator, text: str, min_delay: float = 0.08, max_de
 
 if __name__ == "__main__":
     print("This is a library and not intended for direct execution. Please use import if you want to use its functions.")
-    bye(1)
+    bye(2)

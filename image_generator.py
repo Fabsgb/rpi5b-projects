@@ -30,7 +30,6 @@ from ast import literal_eval
 from base64 import b64decode, b64encode
 from concurrent.futures import Future, ThreadPoolExecutor
 from datetime import datetime as dt
-from functools import partial
 from getpass import getuser
 from math import isfinite
 from os import chmod, makedirs, path, walk, listdir, remove, getenv
@@ -492,7 +491,7 @@ def run() -> None:
             tmp_path = path.join(path.expandvars("%TEMP%"), "image_" + getuser())
         else:
             log_event(f"Unsupported platform: {platform_system()}", level="ERROR")
-            bye(1)
+            bye(2)
 
         pre_parser = ArgumentParser(add_help=False)
         pre_parser.add_argument("-o", "--override", action="store_true")
@@ -532,9 +531,9 @@ def run() -> None:
         parser = ArgumentParser(description="Automate image generation.")
         parser.add_argument("-p", "--prompt", type=str, required=True, help="The main prompt used to generate the image.")
         parser.add_argument("-np", "--negative-prompt", type=str, default="", help="Things which should not be inside the image.")
-        parser.add_argument("-s", "--shape", type=str if pre_args.override else partial(get_choice, options=shapes), default=None if pre_args.override else (shapes[0] if shapes else None), help="The shape of the image to generate.")
-        parser.add_argument("-st", "--style", type=str if pre_args.override else partial(get_choice, options=styles), default=None if pre_args.override else (styles[0] if styles else None), help="The style of the image to generate.")
-        parser.add_argument("-n", "--amount", type=int if pre_args.override else partial(match_number, numbers=numbers), default=1 if pre_args.override else (numbers[0] if numbers else "1"), help="The amount of images to generate.")
+        parser.add_argument("-s", "--shape", type=str, default=None if pre_args.override else (shapes[0] if shapes else None), help="The shape of the image to generate.")
+        parser.add_argument("-st", "--style", type=str, default=None if pre_args.override else (styles[0] if styles else None), help="The style of the image to generate.")
+        parser.add_argument("-n", "--amount", type=int if pre_args.override else str, default=1 if pre_args.override else (numbers[0] if numbers else "1"), help="The amount of images to generate.")
         parser.add_argument("-t", "--timeout", type=str, default="60 + n * 60 + n * u * 30", help="Maximum total time, in seconds, from browse() starting through generation, optional upscaling, and writing the image files. Can be a plain number or an expression in terms of `n` (image count) and `u` (1 when upscaling, otherwise 0).")
         parser.add_argument("--upscale-timeout", type=float, default=None, help="Maximum time in seconds for each image's upscale attempt; on timeout, save that image at its original resolution and continue with the next image.")
         parser.add_argument("--gui", action="store_true", help="Run the script with a visible browser window (for debugging, do not use for production).")
@@ -563,6 +562,8 @@ def run() -> None:
         if not args.override:
             if not styles or not shapes or not numbers:
                 parser.error("Dynamic options are missing or empty; use --override to skip loading them.")
+            args.shape = get_choice(args.shape, shapes)
+            args.style = get_choice(args.style, styles)
             args.amount = match_number(args.amount, numbers)
         else:
             args.amount = str(args.amount)
@@ -588,11 +589,11 @@ def run() -> None:
             timeout_seconds = float(sympify(args.timeout).subs({Symbol("n"): args.amount, Symbol("u"): int(args.upscale)}))
         except Exception as e:
             log_event(f"Invalid --timeout expression '{args.timeout}': {e}", level="ERROR")
-            bye(1)
+            bye(2)
 
         if timeout_seconds <= 0:
             log_event(f"Computed --timeout ({timeout_seconds}s) must be a positive number.", level="ERROR")
-            bye(1)
+            bye(2)
 
         if not isfinite(args.upscale_timeout) or args.upscale_timeout <= 0:
             parser.error("--upscale-timeout must be a positive finite number.")
@@ -621,6 +622,8 @@ def run() -> None:
 
 
         upscaled_amount = 0
+        upscale_failures = 0
+        output_failures = 0
         operation_timed_out = False
         current_output_path = ""
         upscale_count = 0
@@ -687,12 +690,13 @@ def run() -> None:
                 )
 
                 def finish_upscaling(completed: Future[bytes]) -> None:
-                    nonlocal operation_timed_out, upscaled_amount
+                    nonlocal operation_timed_out, upscaled_amount, upscale_failures, output_failures
                     try:
                         result_image = completed.result()
                         upscaled_amount += 1
                         log_event(f"Image {image_number} upscaled successfully.", level="SUCCESS")
                     except OperationTimeoutError:
+                        upscale_failures += 1
                         if not operation_timed_out:
                             log_event(
                                 f"Global timeout reached while upscaling image {image_number}; saving original resolution.",
@@ -701,19 +705,29 @@ def run() -> None:
                         operation_timed_out = True
                         result_image = image_bytes
                     except TimeoutExpired:
+                        upscale_failures += 1
                         log_event(
                             f"Upscaling image {image_number} exceeded its {args.upscale_timeout:g}-second limit; saving original resolution.",
                             level="ERROR",
                         )
                         result_image = image_bytes
                     except CalledProcessError as e:
+                        upscale_failures += 1
                         log_event(f"Upscaling image {image_number} failed (exit code {e.returncode}): {e.stderr.strip() if e.stderr else 'no stderr'}; using original resolution.", level="ERROR")
                         result_image = image_bytes
                     except Exception as e:
+                        upscale_failures += 1
                         log_event(f"Unexpected error while upscaling image {image_number}: {e}; using original resolution.", level="ERROR")
                         result_image = image_bytes
 
-                    write_image(image_number, result_image)
+                    try:
+                        write_image(image_number, result_image)
+                    except Exception as e:
+                        output_failures += 1
+                        log_event(
+                            f"Failed to write image {image_number}: {e}",
+                            level="ERROR",
+                        )
 
                 future.add_done_callback(finish_upscaling)
                 
@@ -743,6 +757,9 @@ def run() -> None:
             operation_timed_out = operation_timed_out or monotonic() >= deadline
             if operation_timed_out:
                 log_event("Global timeout reached; saving collected images.", level="ERROR")
+            if output_failures:
+                log_event("One or more generated images could not be written.", level="ERROR")
+                bye(2)
             if not args.upscale:
                 for index, image_bytes in enumerate(images, start=1):
                     write_image(index, image_bytes)
@@ -758,7 +775,12 @@ def run() -> None:
                     f.write(f"Amount: {len(images)}/{args.amount}\n")
                     f.write(f"Upscaled: {args.upscale} {f'({upscaled_amount}/{args.amount})' if args.upscale else ''}")
 
-            if operation_timed_out:
+            partial_success = (
+                operation_timed_out
+                or len(images) < int(args.amount)
+                or upscale_failures > 0
+            )
+            if partial_success:
                 if not args.output_dir and not args.base_64:
                     if listdir(tmp_path) == 0:
                         remove(tmp_path)
@@ -768,13 +790,16 @@ def run() -> None:
             bye(0)
         else:
             log_event("Image generation failed; Exiting script.", level="ERROR")
-            bye(1)
+            bye(2)
 
 
 
     except KeyboardInterrupt:
         log_event("Script interrupted by user; Exiting.", level="ERROR")
-        bye(1)
+        bye(2)
+    except Exception as e:
+        log_event(f"Unexpected error: {e}", level="ERROR")
+        bye(2)
 
 
 if __name__ == "__main__":

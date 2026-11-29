@@ -88,13 +88,13 @@ def get_arguments() -> argparse.Namespace:
 
     if args.analyse in ["classic", "hybrid"] and not html_path_val:
         print_status("ERROR: Flag '-hp / --html-path' is required when analysis mode is 'classic' or 'hybrid'.")
-        sys.exit(1)
+        sys.exit(2)
 
     args.html_path_final = html_path_val
 
     if args.analyse == "hybrid" and not args.model:
         print_status("ERROR: Flag '-mo / --model' is required when analysis mode is 'hybrid'.")
-        sys.exit(1)
+        sys.exit(2)
 
     return args
 
@@ -549,4 +549,11 @@ def main():
     print_status("Done.")
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except KeyboardInterrupt:
+        print_status("ERROR: Script interrupted by user.")
+        sys.exit(2)
+    except Exception as exc:
+        print_status(f"ERROR: {exc}")
+        raise SystemExit(2) from exc

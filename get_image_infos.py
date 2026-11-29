@@ -96,6 +96,7 @@ if __name__ == "__main__":
             run(camoufox)
     except KeyboardInterrupt:
         log_event("Script interrupted by user; Exiting.", level="ERROR")
+        raise SystemExit(2)
     except Exception as exc:
         log_event(f"Image info collection failed: {exc}", level="ERROR")
-        raise
+        raise SystemExit(2) from exc

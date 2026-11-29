@@ -43,6 +43,7 @@ Personal automation and utility scripts, primarily for Linux and Raspberry Pi (t
 - `image_api.py` currently uses a fixed `SCRIPT_PATH` that may need to be changed for your checkout. Running it directly listens on `0.0.0.0:8000` and provides no authentication; do not expose it to an untrusted network.
 - `monitor_swap.sh` runs continuously and writes to `/home/server/swap.log` by default. Review its settings and log permissions before starting it.
 - `update_time.sh` requires root privileges and changes the host timezone and NTP setting.
+- Scripts use exit code `0` for complete success, `1` for usable partial results (such as a partial image batch or any failed upscale), and `2` for fatal errors.
 
 ## Repos
 

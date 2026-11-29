@@ -21,6 +21,7 @@ from os import environ
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Query, Response
+from fastapi.responses import JSONResponse
 
 app = FastAPI()
 
@@ -81,8 +82,9 @@ def generate(
     except subprocess.TimeoutExpired:
         raise HTTPException(status_code=504, detail="Image generation timed out.")
 
-    if process.returncode != 0:
+    if process.returncode not in {0, 1}:
         raise HTTPException(status_code=500, detail=f"Generation failed: {process.stderr}")
+    partial_success = process.returncode == 1
 
     # One base64 payload per line, one line per image that was successfully
     # generated and parsed by the script. This list can be shorter than
@@ -105,8 +107,17 @@ def generate(
     # strings instead, since one HTTP response can only carry one
     # media_type/body.
     if len(b64_lines) == 1:
-        return Response(content=base64.b64decode(b64_lines[0]), media_type="image/jpeg")
+        return Response(
+            content=base64.b64decode(b64_lines[0]),
+            media_type="image/jpeg",
+            status_code=206 if partial_success else 200,
+        )
 
+    if partial_success:
+        return JSONResponse(
+            content={"images": b64_lines, "partial": True},
+            status_code=206,
+        )
     return {"images": b64_lines}
 
 

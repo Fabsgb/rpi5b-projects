@@ -127,6 +127,29 @@ class HealthChecks(TestCase):
                         log_file.read_text(encoding="utf-8"),
                     )
 
+    def test_scripts_use_exit_code_two_for_fatal_errors(self):
+        env = environ.copy()
+        env["MAX_CHECKS"] = "-1"
+        result = run(
+            ["bash", str(ROOT / "monitor_swap.sh")],
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 2, result.stderr)
+
+        result = run_script("upscale_image.py", "--image", "")
+        self.assertEqual(result.returncode, 2, result.stderr)
+
+        result = run_script(
+            "crawl.py",
+            "https://example.invalid",
+            "--analyse",
+            "classic",
+        )
+        self.assertEqual(result.returncode, 2, result.stdout)
+
     def test_safe_cli_help(self):
         result = run_script("upscale_image.py", "--help")
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -177,7 +200,7 @@ class HealthChecks(TestCase):
                 "--disable-proxy-warning",
                 "--output-dir", output_dir,
             )
-        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual(result.returncode, 2, result.stderr)
         self.assertIn("must be a positive number", result.stderr)
 
     def test_image_generator_list_override_conflict_is_reported_without_browser(self):

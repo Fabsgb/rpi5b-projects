@@ -27,6 +27,18 @@ if [[ ! "$MAX_CHECKS" =~ ^[0-9]+$ ]]; then
     echo "MAX_CHECKS must be a non-negative integer." >&2
     exit 2
 fi
+if [[ ! "$THRESHOLD" =~ ^[0-9]+$ || "$THRESHOLD" -gt 100 ]]; then
+    echo "THRESHOLD must be an integer from 0 to 100." >&2
+    exit 2
+fi
+if [[ ! "$SLEEP_TIME" =~ ^[0-9]+([.][0-9]+)?$ ]]; then
+    echo "SLEEP_TIME must be a non-negative number." >&2
+    exit 2
+fi
+if [[ ! -r "$MEMINFO_FILE" ]]; then
+    echo "Cannot read MEMINFO_FILE: $MEMINFO_FILE" >&2
+    exit 2
+fi
 
 check_count=0
 
@@ -52,7 +64,10 @@ while [[ "$MAX_CHECKS" -eq 0 || "$check_count" -lt "$MAX_CHECKS" ]]; do
         if [ "$swap_pct" -gt "$THRESHOLD" ]; then
             # Zeitstempel generieren und effizient in Datei schreiben
             timestamp=$(date --iso-8601=seconds)
-            echo "[$timestamp] WARNING: Swap usage is at ${swap_pct}% (Total: ${swap_total}kB, Free: ${swap_free}kB)" >> "$LOG_FILE"
+            if ! echo "[$timestamp] WARNING: Swap usage is at ${swap_pct}% (Total: ${swap_total}kB, Free: ${swap_free}kB)" >> "$LOG_FILE"; then
+                echo "Cannot write to LOG_FILE: $LOG_FILE" >&2
+                exit 2
+            fi
         fi
     fi
 

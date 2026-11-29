@@ -16,42 +16,42 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #
 
-# 1. Absender abfragen
-read -p "Bitte gib die Absender E-Mail-Adresse ein: " SENDER
+# 1. Prompt for sender
+read -p "Please enter the sender email address: " SENDER
 
-# 2. Empfänger abfragen
-read -p "Bitte gib die Empfänger E-Mail-Adresse ein: " RECIPIENT
+# 2. Prompt for recipient
+read -p "Please enter the recipient email address: " RECIPIENT
 
-# 3. Betreff abfragen
-read -p "Bitte gib den Betreff ein: " SUBJECT
+# 3. Prompt for subject
+read -p "Please enter the subject: " SUBJECT
 
-# 4. Text abfragen
-echo "Bitte gib den Text der E-Mail ein (Drücke STRG+D in einer leeren Zeile, um die Eingabe zu beenden):"
+# 4. Prompt for body
+echo "Please enter the email body (press CTRL+D on an empty line to finish):"
 BODY=$(cat)
 
-# Bildschirm aufräumen
+# Clear the screen
 clear
 
-# 5. Daten zur Kontrolle anzeigen
+# 5. Display data for review
 echo "========================================="
-echo "          E-MAIL ZUSAMMENFASSUNG         "
+echo "         EMAIL SUMMARY         "
 echo "========================================="
-echo "Von:      $SENDER"
-echo "An:       $RECIPIENT"
-echo "Betreff:  $SUBJECT"
+echo "From:    $SENDER"
+echo "To:      $RECIPIENT"
+echo "Subject: $SUBJECT"
 echo "-----------------------------------------"
-echo "Text:"
+echo "Body:"
 echo "$BODY"
 echo "========================================="
 echo ""
 
-# 6. Sende-Bestätigung abfragen
-read -p "Möchtest du diese E-Mail jetzt direkt senden? (j/n): " CONFIRM
+# 6. Prompt for send confirmation
+read -p "Do you want to send this email now? (y/n): " CONFIRM
 
-if [ "$CONFIRM" = "j" ] || [ "$CONFIRM" = "J" ]; then
-    echo "Starte direkte Zustellung über die normale Internetverbindung..."
+if [ "$CONFIRM" = "y" ] || [ "$CONFIRM" = "Y" ]; then
+    echo "Starting direct delivery over the standard internet connection..."
     
-    # E-Mail formatieren und in den Docker-Container leiten
+    # Format the email and pipe it into the Docker container
     (
         echo "From: $SENDER"
         echo "To: $RECIPIENT"
@@ -62,41 +62,42 @@ if [ "$CONFIRM" = "j" ] || [ "$CONFIRM" = "J" ]; then
         -e SENDER="$SENDER" \
         -e RECIPIENT="$RECIPIENT" \
         alpine:latest sh -c '
-            # Benötigte Pakete für DNS-Abfrage und E-Mail-Versand installieren
+            # Install required packages for DNS lookup and email delivery
             apk add --no-cache bind-tools curl >/dev/null 2>&1
             
-            # Domain des Empfängers extrahieren (alles nach dem @)
+            # Extract the recipient domain (everything after @)
             DOMAIN="${RECIPIENT#*@}"
-            echo "Suche zuständigen Mailserver (MX-Record) für $DOMAIN..."
+            echo "Looking up the mail server (MX record) for $DOMAIN..."
             
-            # MX-Record mit der höchsten Priorität auslesen
+            # Read the MX record with the highest priority
             MX=$(dig +short MX "$DOMAIN" | sort -n | awk "{print \$2}" | sed "s/\.$//" | head -n 1)
             
-            # Fallback auf A-Record, falls kein MX-Record existiert
+            # Fall back to an A record if no MX record exists
             if [ -z "$MX" ]; then
                 MX=$(dig +short A "$DOMAIN" | head -n 1)
             fi
             
             if [ -z "$MX" ]; then
-                echo "Fehler: Kein Mailserver für $DOMAIN gefunden."
-                exit 1
+                echo "Error: No mail server found for $DOMAIN."
+                exit 2
             fi
             
-            echo "Verbinde mit Empfänger-Server: $MX auf Port 25..."
+            echo "Connecting to recipient server: $MX on port 25..."
             
-            # E-Mail per curl von stdin (-) direkt an den Server senden
+            # Send the email directly to the server with curl from stdin (-)
             curl -s -v --url "smtp://$MX:25" \
                  --mail-from "$SENDER" \
                  --mail-rcpt "$RECIPIENT" \
                  --upload-file -
         '
 
-    # Prüfen, ob der Befehl erfolgreich war
+    # Check whether the command succeeded
     if [ $? -eq 0 ]; then
-        echo "Erfolg: Die E-Mail wurde direkt an den Server des Empfängers übergeben!"
+        echo "Success: The email was delivered directly to the recipient server!"
     else
-        echo "Fehler: Die Zustellung ist fehlgeschlagen."
+        echo "Error: Delivery failed."
+        exit 2
     fi
 else
-    echo "Abbruch: Die E-Mail wurde NICHT gesendet."
+    echo "Canceled: The email was NOT sent."
 fi

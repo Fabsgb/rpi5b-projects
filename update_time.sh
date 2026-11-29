@@ -1,4 +1,5 @@
 #!/bin/bash
+trap 'exit 2' ERR
 #
 # Copyright (C) 2026  Fabsgb (https://github.com/Fabsgb, https://codeberg.org/Fabsgb)
 #
@@ -16,33 +17,33 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #
 
-# Zeitzone setzen (anpassen falls nötig)
+# Set the time zone (change if necessary)
 TIMEZONE="Europe/Berlin"
 
-# Root-Check
+# Root check
 if [[ $EUID -ne 0 ]]; then
-    echo "Dieses Script muss als root ausgeführt werden."
-    exit 1
+    echo "This script must be run as root."
+    exit 2
 fi
 
-echo "=== Zeitsynchronisation ==="
+echo "=== Time Synchronization ==="
 
-# systemd-timesyncd oder ntpdate verwenden
+# Use systemd-timesyncd or ntpdate
 if command -v timedatectl &> /dev/null; then
-    echo "Setze Zeitzone auf $TIMEZONE..."
+    echo "Setting time zone to $TIMEZONE..."
     timedatectl set-timezone "$TIMEZONE"
 
-    echo "Aktiviere NTP-Synchronisation..."
+    echo "Enabling NTP synchronization..."
     timedatectl set-ntp true
 
-    # Warte kurz damit die Sync starten kann
+    # Wait briefly for synchronization to start
     sleep 3
 
     echo ""
-    echo "Aktueller Status:"
+    echo "Current status:"
     timedatectl status
 else
-    echo "timedatectl nicht gefunden, versuche ntpdate..."
+    echo "timedatectl not found, trying ntpdate..."
 
     if ! command -v ntpdate &> /dev/null; then
         apt-get install -y ntpdate
@@ -52,4 +53,4 @@ else
 fi
 
 echo ""
-echo "Aktuelle Systemzeit: $(date)"
+echo "Current system time: $(date)"

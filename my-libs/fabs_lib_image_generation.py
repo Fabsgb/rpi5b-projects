@@ -135,4 +135,4 @@ def prepare_image_site(page: Page, *, deadline: float | None = None) -> None:
 
 if __name__ == "__main__":
     print("This is a library and not intended for direct execution. Please use import if you want to use its functions.")
-    bye(1)
+    bye(2)

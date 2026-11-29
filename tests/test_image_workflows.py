@@ -20,6 +20,7 @@ import importlib.util
 import io
 import os
 import runpy
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -88,6 +89,7 @@ class ImageWorkflowChecks(unittest.TestCase):
         args: list[str],
         images: list[bytes],
         upscale_side_effect=None,
+        expected_exit_code=0,
     ):
         module = self.generator
         temp_user = root.name.removeprefix("image_")
@@ -104,7 +106,7 @@ class ImageWorkflowChecks(unittest.TestCase):
             if callback is not None:
                 for image in images:
                     callback(image, deadline)
-            return True, images, deadline
+            return bool(images), images, deadline
 
         with (
             patch.object(module, "getuser", return_value=temp_user),
@@ -122,8 +124,9 @@ class ImageWorkflowChecks(unittest.TestCase):
             with self.assertRaises(SystemExit) as exit_info:
                 module.run()
 
-        self.assertEqual(exit_info.exception.code, 0)
+        self.assertEqual(exit_info.exception.code, expected_exit_code)
         return SimpleNamespace(
+            exit_code=exit_info.exception.code,
             start=start,
             browse=browse,
             upscale=upscale,
@@ -210,6 +213,72 @@ class ImageWorkflowChecks(unittest.TestCase):
                 base64_result.outputs, [base64.b64encode(FIXTURE_IMAGE).decode("ascii")]
             )
 
+    def test_image_generator_returns_partial_and_fatal_exit_codes(self):
+        with tempfile.TemporaryDirectory(prefix="image_health_") as temp_root:
+            root = Path(temp_root)
+            partial_generation_dir = root / "partial-generation"
+            partial_generation = self._run_generator(
+                root,
+                [
+                    "--prompt", "test",
+                    "--amount", "2",
+                    "--timeout", "5",
+                    "--override",
+                    "--i-know-what-i-am-doing",
+                    "--output-dir", str(partial_generation_dir),
+                ],
+                [FIXTURE_IMAGE],
+                expected_exit_code=1,
+            )
+            self.assertEqual(partial_generation.exit_code, 1)
+            self.assertEqual(
+                (partial_generation_dir / "image_1.jpg").read_bytes(),
+                FIXTURE_IMAGE,
+            )
+            self.assertFalse((partial_generation_dir / "image_2.jpg").exists())
+
+            partial_upscale_dir = root / "partial-upscale"
+            partial_upscale = self._run_generator(
+                root,
+                [
+                    "--prompt", "test",
+                    "--amount", "2",
+                    "--timeout", "10",
+                    "--upscale",
+                    "--upscale-retry", "0",
+                    "--override",
+                    "--i-know-what-i-am-doing",
+                    "--output-dir", str(partial_upscale_dir),
+                ],
+                [FIXTURE_IMAGE, b"second-image"],
+                [b"upscaled-image", RuntimeError("upscale failed")],
+                expected_exit_code=1,
+            )
+            self.assertEqual(partial_upscale.exit_code, 1)
+            self.assertEqual(
+                (partial_upscale_dir / "image_1.jpg").read_bytes(),
+                b"upscaled-image",
+            )
+            self.assertEqual(
+                (partial_upscale_dir / "image_2.jpg").read_bytes(),
+                b"second-image",
+            )
+
+            total_failure = self._run_generator(
+                root,
+                [
+                    "--prompt", "test",
+                    "--amount", "2",
+                    "--timeout", "5",
+                    "--override",
+                    "--i-know-what-i-am-doing",
+                    "--output-dir", str(root / "failed"),
+                ],
+                [],
+                expected_exit_code=2,
+            )
+            self.assertEqual(total_failure.exit_code, 2)
+
     def test_image_generator_list_uses_dynamic_option_files(self):
         with tempfile.TemporaryDirectory(prefix="image_") as temp_root:
             root = Path(temp_root)
@@ -241,6 +310,80 @@ class ImageWorkflowChecks(unittest.TestCase):
             self.assertIn("Photo", logged_options)
             self.assertIn("Square", logged_options)
             self.assertIn("'2'", logged_options)
+
+    def test_image_generator_reports_missing_dynamic_options_before_validating_arguments(self):
+        with tempfile.TemporaryDirectory(prefix="image_") as temp_root:
+            user = Path(temp_root).name.removeprefix("image_")
+            stderr = io.StringIO()
+            with (
+                patch.object(self.generator, "getuser", return_value=user),
+                patch.object(self.generator, "timed_input", return_value="yes"),
+                patch.object(self.generator, "start_browser") as start_browser,
+                patch.object(
+                    sys,
+                    "argv",
+                    [
+                        "image_generator.py",
+                        "--prompt", "test",
+                        "--shape", "Square",
+                        "--style", "Photo",
+                        "--amount", "2",
+                    ],
+                ),
+                contextlib.redirect_stderr(stderr),
+            ):
+                with self.assertRaises(SystemExit) as exit_info:
+                    self.generator.run()
+
+            self.assertEqual(exit_info.exception.code, 2)
+            self.assertIn("Dynamic options are missing or empty", stderr.getvalue())
+            self.assertNotIn("Number not in []", stderr.getvalue())
+            start_browser.assert_not_called()
+
+    def _assert_generator_upscaler_command_is_accepted(self, gui: bool):
+        module = self.generator
+        encoded_image = base64.b64encode(b"upscaled-image").decode("ascii")
+        with (
+            patch.object(module, "remaining_time", return_value=10),
+            patch.object(
+                module,
+                "subprocess_run",
+                return_value=SimpleNamespace(stdout=encoded_image),
+            ) as subprocess_run,
+        ):
+            module.upscale_image(
+                b"image",
+                gui=gui,
+                deadline=100,
+                upscale_timeout=5,
+            )
+
+        command = subprocess_run.call_args.args[0]
+        env = os.environ.copy()
+        env["PYTHONPATH"] = os.pathsep.join(
+            part
+            for part in (str(ROOT / "my-libs"), env.get("PYTHONPATH", ""))
+            if part
+        )
+        result = subprocess.run(
+            [sys.executable, *command],
+            cwd=ROOT,
+            env=env,
+            input="",
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("No image provided", result.stderr)
+        self.assertNotIn("unrecognized arguments", result.stderr)
+
+    def test_generator_upscaler_command_without_gui_is_accepted_by_cli(self):
+        self._assert_generator_upscaler_command_is_accepted(gui=False)
+
+    def test_generator_upscaler_command_with_gui_is_accepted_by_cli(self):
+        self._assert_generator_upscaler_command_is_accepted(gui=True)
 
     def test_upscale_script_saves_file_and_base64_with_preview_on_and_off(self):
         module = self.upscaler
@@ -434,6 +577,20 @@ class ImageWorkflowChecks(unittest.TestCase):
                 base64.b64encode(b"second-image").decode("ascii"),
             ],
         )
+
+        partial_image = SimpleNamespace(
+            returncode=1,
+            stderr="One upscale failed.",
+            stdout=base64.b64encode(FIXTURE_IMAGE).decode("ascii") + "\n",
+        )
+        with patch.object(self.api.subprocess, "run", return_value=partial_image):
+            response = client.get(
+                "/generate",
+                params={"prompt": "test", "amount": 2, "timeout": 5},
+            )
+        self.assertEqual(response.status_code, 206)
+        self.assertEqual(response.headers["content-type"], "image/jpeg")
+        self.assertEqual(response.content, FIXTURE_IMAGE)
 
 
 if __name__ == "__main__":

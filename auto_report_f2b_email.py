@@ -69,12 +69,13 @@ try:
 
 except RequestException as e:
     print(f"HTTP Request failed: {e}")
+    raise SystemExit(2) from e
 
 if abuse_email:
     print(f"Found Abuse Email: {abuse_email}")
 else:
     print("No abuse email could be found.")
-    raise SystemExit(1)
+    raise SystemExit(2)
 
 email_template = f"""The IP address {args.ip_addr} has conducted malicious actions, and this email address ({abuse_email}) is listed as the corresponding abuse contact on rdap.org.
 

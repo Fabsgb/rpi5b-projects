@@ -144,7 +144,7 @@ def run() -> None:
     image_input = args.image if args.image is not None else stdin.read().strip()
     if not image_input:
         log_event("No image provided; pass --image or provide Base64 data on stdin.", level="INFO")
-        bye(1)
+        bye(2)
 
     if path.exists(image_input):
         with open(image_input, "rb") as f:
@@ -154,7 +154,7 @@ def run() -> None:
             image_bytes = b64decode(image_input, validate=True)
         except Exception as e:
             log_event(f"the image input is neither a path nor a valid base64!", level="ERROR")
-            bye(1)
+            bye(2)
 
     with start_browser(
         headless=not args.gui,
@@ -190,10 +190,17 @@ def run() -> None:
                 log_event(f"Failed to render the image with chafa: {e}", level="ERROR")
         bye(0)
     else:
-        bye(1)
+        bye(2)
 
 
 if __name__ == "__main__":
     init()
     log_event("Initializing script...", level="INFO")
-    run()
+    try:
+        run()
+    except KeyboardInterrupt:
+        log_event("Script interrupted by user; Exiting.", level="ERROR")
+        bye(2)
+    except Exception as e:
+        log_event(f"Upscaling failed: {e}", level="ERROR")
+        bye(2)
