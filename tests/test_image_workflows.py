@@ -14,19 +14,19 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #
-import base64
-import contextlib
-import importlib.util
-import io
-import os
-import runpy
-import subprocess
-import sys
-import tempfile
-import unittest
+from base64 import b64encode
+from contextlib import redirect_stderr, redirect_stdout
+from importlib.util import module_from_spec, spec_from_loader
 from importlib.machinery import SourceFileLoader
+from io import StringIO
+from os import environ, pathsep
 from pathlib import Path
+from runpy import run_path
+from subprocess import run
+from sys import executable, modules, path as sys_path
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
+from unittest import TestCase, main
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
@@ -37,12 +37,12 @@ FIXTURE_IMAGE = b"local-health-check-image"
 
 
 def load_script(filename: str, module_name: str):
-    sys.path.insert(0, str(ROOT / "my-libs"))
+    sys_path.insert(0, str(ROOT / "my-libs"))
     loader = SourceFileLoader(module_name, str(ROOT / filename))
-    spec = importlib.util.spec_from_loader(module_name, loader)
+    spec = spec_from_loader(module_name, loader)
     if spec is None or spec.loader is None:
         raise RuntimeError(f"Unable to load {filename}")
-    module = importlib.util.module_from_spec(spec)
+    module = module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
 
@@ -75,13 +75,25 @@ class FakeOption:
         return self.options
 
 
-class ImageWorkflowChecks(unittest.TestCase):
+class ImageWorkflowChecks(TestCase):
     @classmethod
     def setUpClass(cls):
         cls.generator = load_script("image_generator.py", "image_generator_workflow")
         cls.upscaler = load_script("upscale_image.py", "upscale_image_workflow")
         cls.info_script = load_script("get_image_infos.py", "get_image_infos_workflow")
         cls.api = load_script("image_api.py", "image_api_workflow")
+
+    def test_dynamic_option_matching_handles_dimensions_and_no_match(self):
+        from fabs_lib_common import match_choice
+
+        shapes = [
+            "Portrait(512x768px)",
+            "Square(512x512px)",
+            "Landscape(768x512px)",
+        ]
+        self.assertEqual(match_choice("square", shapes), "Square(512x512px)")
+        with self.assertRaises(ValueError):
+            match_choice("completely unknown", shapes)
 
     def _run_generator(
         self,
@@ -117,9 +129,9 @@ class ImageWorkflowChecks(unittest.TestCase):
             patch.object(module, "subprocess_run") as preview,
             patch.object(module, "timed_input", return_value="yes"),
             patch.object(module, "output", side_effect=lambda value, **_kwargs: image_output.append(value)),
-            patch.object(sys, "argv", ["image_generator.py", *args]),
-            contextlib.redirect_stdout(io.StringIO()),
-            contextlib.redirect_stderr(io.StringIO()),
+            patch("sys.argv", ["image_generator.py", *args]),
+            redirect_stdout(StringIO()),
+            redirect_stderr(StringIO()),
         ):
             with self.assertRaises(SystemExit) as exit_info:
                 module.run()
@@ -135,7 +147,7 @@ class ImageWorkflowChecks(unittest.TestCase):
         )
 
     def test_image_generator_writes_images_and_info_with_upscale_preview_toggles(self):
-        with tempfile.TemporaryDirectory(prefix="image_health_") as temp_root:
+        with TemporaryDirectory(prefix="image_health_") as temp_root:
             root = Path(temp_root)
             (root / "styles.txt").write_text("['Photo', 'Sketch']")
             (root / "shapes.txt").write_text("['Square', 'Portrait']")
@@ -158,6 +170,7 @@ class ImageWorkflowChecks(unittest.TestCase):
             )
             image_path = disk_dir / "image.jpg"
             self.assertEqual(image_path.read_bytes(), FIXTURE_IMAGE)
+            self.assertEqual(first.outputs, [str(image_path)])
             self.assertIn("Prompt: test", (disk_dir / "info.txt").read_text())
             self.assertTrue(first.start.call_args.kwargs["headless"])
             self.assertTrue(first.browse.call_args.kwargs["proxy_warning"])
@@ -210,11 +223,11 @@ class ImageWorkflowChecks(unittest.TestCase):
                 [FIXTURE_IMAGE],
             )
             self.assertEqual(
-                base64_result.outputs, [base64.b64encode(FIXTURE_IMAGE).decode("ascii")]
+                base64_result.outputs, [b64encode(FIXTURE_IMAGE).decode("ascii")]
             )
 
     def test_image_generator_returns_partial_and_fatal_exit_codes(self):
-        with tempfile.TemporaryDirectory(prefix="image_health_") as temp_root:
+        with TemporaryDirectory(prefix="image_health_") as temp_root:
             root = Path(temp_root)
             partial_generation_dir = root / "partial-generation"
             partial_generation = self._run_generator(
@@ -280,7 +293,7 @@ class ImageWorkflowChecks(unittest.TestCase):
             self.assertEqual(total_failure.exit_code, 2)
 
     def test_image_generator_list_uses_dynamic_option_files(self):
-        with tempfile.TemporaryDirectory(prefix="image_") as temp_root:
+        with TemporaryDirectory(prefix="image_") as temp_root:
             root = Path(temp_root)
             user = root.name.removeprefix("image_")
             (root / "styles.txt").write_text("['Photo', 'Sketch']")
@@ -291,17 +304,16 @@ class ImageWorkflowChecks(unittest.TestCase):
                 patch.object(self.generator, "chmod"),
                 patch.object(self.generator, "log_event") as log_event,
                 patch.object(self.generator, "timed_input", return_value="yes"),
-                patch.object(
-                    sys,
-                    "argv",
+                patch(
+                    "sys.argv",
                     [
                         "image_generator.py",
                         "--prompt", "test",
                         "--list",
                     ],
                 ),
-                contextlib.redirect_stdout(io.StringIO()),
-                contextlib.redirect_stderr(io.StringIO()),
+                redirect_stdout(StringIO()),
+                redirect_stderr(StringIO()),
             ):
                 with self.assertRaises(SystemExit) as exit_info:
                     self.generator.run()
@@ -312,16 +324,15 @@ class ImageWorkflowChecks(unittest.TestCase):
             self.assertIn("'2'", logged_options)
 
     def test_image_generator_reports_missing_dynamic_options_before_validating_arguments(self):
-        with tempfile.TemporaryDirectory(prefix="image_") as temp_root:
+        with TemporaryDirectory(prefix="image_") as temp_root:
             user = Path(temp_root).name.removeprefix("image_")
-            stderr = io.StringIO()
+            stderr = StringIO()
             with (
                 patch.object(self.generator, "getuser", return_value=user),
                 patch.object(self.generator, "timed_input", return_value="yes"),
                 patch.object(self.generator, "start_browser") as start_browser,
-                patch.object(
-                    sys,
-                    "argv",
+                patch(
+                    "sys.argv",
                     [
                         "image_generator.py",
                         "--prompt", "test",
@@ -330,7 +341,7 @@ class ImageWorkflowChecks(unittest.TestCase):
                         "--amount", "2",
                     ],
                 ),
-                contextlib.redirect_stderr(stderr),
+                redirect_stderr(stderr),
             ):
                 with self.assertRaises(SystemExit) as exit_info:
                     self.generator.run()
@@ -342,7 +353,7 @@ class ImageWorkflowChecks(unittest.TestCase):
 
     def _assert_generator_upscaler_command_is_accepted(self, gui: bool):
         module = self.generator
-        encoded_image = base64.b64encode(b"upscaled-image").decode("ascii")
+        encoded_image = b64encode(b"upscaled-image").decode("ascii")
         with (
             patch.object(module, "remaining_time", return_value=10),
             patch.object(
@@ -359,14 +370,14 @@ class ImageWorkflowChecks(unittest.TestCase):
             )
 
         command = subprocess_run.call_args.args[0]
-        env = os.environ.copy()
-        env["PYTHONPATH"] = os.pathsep.join(
+        env = environ.copy()
+        env["PYTHONPATH"] = pathsep.join(
             part
             for part in (str(ROOT / "my-libs"), env.get("PYTHONPATH", ""))
             if part
         )
-        result = subprocess.run(
-            [sys.executable, *command],
+        result = run(
+            [executable, *command],
             cwd=ROOT,
             env=env,
             input="",
@@ -387,7 +398,7 @@ class ImageWorkflowChecks(unittest.TestCase):
 
     def test_upscale_script_saves_file_and_base64_with_preview_on_and_off(self):
         module = self.upscaler
-        with tempfile.TemporaryDirectory() as temp_root:
+        with TemporaryDirectory() as temp_root:
             root = Path(temp_root)
             input_path = root / "input.jpg"
             input_path.write_bytes(FIXTURE_IMAGE)
@@ -396,7 +407,7 @@ class ImageWorkflowChecks(unittest.TestCase):
                 patch.object(module, "start_browser", return_value=BrowserContext()) as start,
                 patch.object(module, "browse", return_value=(True, b"upscaled-image")) as browse,
                 patch.object(module, "subprocess_run") as preview,
-                patch.object(sys, "argv", [
+                patch("sys.argv", [
                     "upscale_image.py",
                     "--image", str(input_path),
                     "--gui",
@@ -406,8 +417,8 @@ class ImageWorkflowChecks(unittest.TestCase):
                     "--preview",
                     "--output-dir", str(output_dir),
                 ]),
-                contextlib.redirect_stdout(io.StringIO()),
-                contextlib.redirect_stderr(io.StringIO()),
+                redirect_stdout(StringIO()),
+                redirect_stderr(StringIO()),
             ):
                 with self.assertRaises(SystemExit) as exit_info:
                     module.run()
@@ -419,7 +430,7 @@ class ImageWorkflowChecks(unittest.TestCase):
             self.assertFalse(browse.call_args.kwargs["proxy_warning"])
             self.assertTrue(preview.called)
 
-            encoded = base64.b64encode(FIXTURE_IMAGE).decode("ascii")
+            encoded = b64encode(FIXTURE_IMAGE).decode("ascii")
             returned = []
             with (
                 patch.object(module, "start_browser", return_value=BrowserContext()) as start,
@@ -427,15 +438,15 @@ class ImageWorkflowChecks(unittest.TestCase):
                 patch.object(module, "subprocess_run") as preview,
                 patch.object(module, "timed_input", return_value="yes"),
                 patch.object(module, "output", side_effect=returned.append),
-                patch.object(module, "stdin", io.StringIO(encoded)),
-                patch.object(sys, "argv", [
+                patch.object(module, "stdin", StringIO(encoded)),
+                patch("sys.argv", [
                     "upscale_image.py",
                     "--timeout", "5",
                     "--preview",
                     "--base64",
                 ]),
-                contextlib.redirect_stdout(io.StringIO()),
-                contextlib.redirect_stderr(io.StringIO()),
+                redirect_stdout(StringIO()),
+                redirect_stderr(StringIO()),
             ):
                 with self.assertRaises(SystemExit) as exit_info:
                     module.run()
@@ -445,6 +456,32 @@ class ImageWorkflowChecks(unittest.TestCase):
             self.assertTrue(start.call_args.kwargs["proxy"])
             self.assertTrue(browse.call_args.kwargs["proxy_warning"])
             self.assertTrue(preview.called)
+
+    def test_upscale_script_default_output_dir_is_initialized(self):
+        module = self.upscaler
+        with TemporaryDirectory() as temp_root:
+            root = Path(temp_root)
+            input_path = root / "input.jpg"
+            input_path.write_bytes(FIXTURE_IMAGE)
+            output_parent = root / "upscale_pics"
+            with (
+                patch.object(module, "tmp_path", return_value=str(output_parent)),
+                patch.object(module, "start_browser", return_value=BrowserContext()),
+                patch.object(module, "browse", return_value=(True, b"upscaled-image")) as browse,
+                patch("sys.argv", [
+                    "upscale_image.py",
+                    "--image", str(input_path),
+                    "--proxy", "false",
+                    "--disable-proxy-warning",
+                ]),
+                redirect_stdout(StringIO()),
+                redirect_stderr(StringIO()),
+            ):
+                with self.assertRaises(SystemExit) as exit_info:
+                    module.run()
+            self.assertEqual(exit_info.exception.code, 0)
+            self.assertEqual((output_parent / "image.jpg").read_bytes(), b"upscaled-image")
+            self.assertEqual(browse.call_args.kwargs["output_dir"], str(output_parent))
 
     def test_get_image_infos_full_run_writes_styles_shapes_and_amounts(self):
         module = self.info_script
@@ -469,7 +506,7 @@ class ImageWorkflowChecks(unittest.TestCase):
             def new_page(self):
                 return FakePage()
 
-        with tempfile.TemporaryDirectory() as temp_root:
+        with TemporaryDirectory() as temp_root:
             module.tmp_path = temp_root
             with patch.object(module, "prepare_image_site"):
                 module.run(FakeBrowser())
@@ -484,8 +521,8 @@ class ImageWorkflowChecks(unittest.TestCase):
             )
 
     def test_image_info_entrypoint_toggles_headless_and_gui(self):
-        helper_browser = sys.modules["fabs_lib_playwright"]
-        helper_generation = sys.modules["fabs_lib_image_generation"]
+        helper_browser = modules["fabs_lib_playwright"]
+        helper_generation = modules["fabs_lib_image_generation"]
 
         class FakeFrame:
             def locator(self, _selector):
@@ -503,7 +540,7 @@ class ImageWorkflowChecks(unittest.TestCase):
                 return FakePage()
 
         for gui, expected_headless in ((False, True), (True, False)):
-            with tempfile.TemporaryDirectory(prefix="image_health_") as temp_root:
+            with TemporaryDirectory(prefix="image_health_") as temp_root:
                 root = Path(temp_root)
                 user = root.name.removeprefix("image_")
                 with (
@@ -515,16 +552,15 @@ class ImageWorkflowChecks(unittest.TestCase):
                     ) as start,
                     patch.object(helper_generation, "prepare_image_site"),
                     patch("os.system"),
-                    patch.dict(os.environ, {"gen_url": "https://example.invalid"}),
-                    patch.object(
-                        sys,
-                        "argv",
+                    patch.dict(environ, {"gen_url": "https://example.invalid"}),
+                    patch(
+                        "sys.argv",
                         ["get_image_infos.py"] + (["--gui"] if gui else []),
                     ),
-                    contextlib.redirect_stdout(io.StringIO()),
-                    contextlib.redirect_stderr(io.StringIO()),
+                    redirect_stdout(StringIO()),
+                    redirect_stderr(StringIO()),
                 ):
-                    runpy.run_path(str(ROOT / "get_image_infos.py"), run_name="__main__")
+                    run_path(str(ROOT / "get_image_infos.py"), run_name="__main__")
                 self.assertEqual(start.call_args.kwargs["headless"], expected_headless)
                 self.assertTrue((root / "styles.txt").is_file())
 
@@ -533,7 +569,7 @@ class ImageWorkflowChecks(unittest.TestCase):
         one_image = SimpleNamespace(
             returncode=0,
             stderr="",
-            stdout=base64.b64encode(FIXTURE_IMAGE).decode("ascii") + "\n",
+            stdout=b64encode(FIXTURE_IMAGE).decode("ascii") + "\n",
         )
         with patch.object(self.api.subprocess, "run", return_value=one_image) as run:
             response = client.get(
@@ -560,7 +596,7 @@ class ImageWorkflowChecks(unittest.TestCase):
             returncode=0,
             stderr="",
             stdout="\n".join(
-                base64.b64encode(image).decode("ascii")
+                b64encode(image).decode("ascii")
                 for image in (FIXTURE_IMAGE, b"second-image")
             ),
         )
@@ -573,15 +609,15 @@ class ImageWorkflowChecks(unittest.TestCase):
         self.assertEqual(
             response.json()["images"],
             [
-                base64.b64encode(FIXTURE_IMAGE).decode("ascii"),
-                base64.b64encode(b"second-image").decode("ascii"),
+                b64encode(FIXTURE_IMAGE).decode("ascii"),
+                b64encode(b"second-image").decode("ascii"),
             ],
         )
 
         partial_image = SimpleNamespace(
             returncode=1,
             stderr="One upscale failed.",
-            stdout=base64.b64encode(FIXTURE_IMAGE).decode("ascii") + "\n",
+            stdout=b64encode(FIXTURE_IMAGE).decode("ascii") + "\n",
         )
         with patch.object(self.api.subprocess, "run", return_value=partial_image):
             response = client.get(
@@ -594,4 +630,4 @@ class ImageWorkflowChecks(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main()
+    main()

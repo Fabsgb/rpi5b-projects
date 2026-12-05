@@ -1,28 +1,28 @@
-import os
-import subprocess
-import sys
-import tempfile
-import unittest
+from os import environ, pathsep
 from pathlib import Path
+from subprocess import run
+from sys import executable
+from tempfile import TemporaryDirectory
+from unittest import TestCase, main
 
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
-class LiveImageGeneration(unittest.TestCase):
+class LiveImageGeneration(TestCase):
     def test_remote_generation_starts_browser_and_saves_image(self):
-        prompt = os.environ.get("LIVE_IMAGE_PROMPT", "test")
-        with tempfile.TemporaryDirectory(prefix="live-image-generation-") as temp_dir:
+        prompt = environ.get("LIVE_IMAGE_PROMPT", "test")
+        with TemporaryDirectory(prefix="live-image-generation-") as temp_dir:
             output_dir = Path(temp_dir) / "output"
-            env = os.environ.copy()
-            env["PYTHONPATH"] = os.pathsep.join(
+            env = environ.copy()
+            env["PYTHONPATH"] = pathsep.join(
                 part
                 for part in (str(ROOT / "my-libs"), env.get("PYTHONPATH", ""))
                 if part
             )
-            result = subprocess.run(
+            result = run(
                 [
-                    sys.executable,
+                    executable,
                     str(ROOT / "image_generator.py"),
                     "--prompt",
                     prompt,
@@ -64,4 +64,4 @@ class LiveImageGeneration(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main()
+    main()

@@ -39,6 +39,7 @@ from secrets import token_urlsafe
 from subprocess import run as subprocess_run, CalledProcessError, TimeoutExpired
 from sys import exit as bye
 from time import monotonic, sleep
+import traceback
 from typing import Callable
 from random import uniform
 from dotenv import load_dotenv
@@ -495,14 +496,7 @@ def run() -> None:
 
         pre_parser = ArgumentParser(add_help=False)
         pre_parser.add_argument("-o", "--override", action="store_true")
-        pre_parser.add_argument("--i-know-what-i-am-doing", action="store_true")
         pre_args, _ = pre_parser.parse_known_args()
-
-        if not pre_args.i_know_what_i_am_doing:
-            log_event("This script might generate sensitive or mature content which might not be suitable for all audiences.", level="WARNING")
-            if (timed_input("Do you want to continue (y/N)? ", timeout=30) or "") not in {"yes", "YES", "Yes", "y"}:
-                log_event("Exiting script due to user choice.", level="INFO")
-                bye(0)
 
         styles: list[str] = []
         shapes: list[str] = []
@@ -551,6 +545,12 @@ def run() -> None:
         output_type.add_argument("-d", "--output-dir", type=str, help="Where the final image should be saved, if not specified the name of the image file will be image.jpg. The standard path is within /tmp so the image will not be saved across reboots.")
         output_type.add_argument("-b64", "--base-64", action="store_true", dest="base_64", help="Pass the final image as Base64 instead of saving it to a path.")
         args = parser.parse_args()
+
+        if not args.i_know_what_i_am_doing:
+            log_event("This script might generate sensitive or mature content which might not be suitable for all audiences.", level="WARNING")
+            if (timed_input("Do you want to continue (y/N)? ", timeout=30) or "").casefold() not in {"y", "yes"}:
+                log_event("Exiting script due to user choice.", level="INFO")
+                bye(0)
 
         if args.upscale_timeout is not None and not args.upscale:
             parser.error("--upscale-timeout is only supported if the images are being upscaled with --upscale.")
@@ -639,7 +639,7 @@ def run() -> None:
                     f.write(image_bytes)
 
                 log_event(f"Image {image_number} saved successfully in", level="SUCCESS", flush=True, end=" ")
-                output(current_output_path, flush=True, end="")
+                output(current_output_path, flush=True)
                 log(" !", flush=True)
 
             if args.preview:
@@ -799,6 +799,7 @@ def run() -> None:
         bye(2)
     except Exception as e:
         log_event(f"Unexpected error: {e}", level="ERROR")
+        log_event(traceback.format_exc(), level="ERROR")
         bye(2)
 
 

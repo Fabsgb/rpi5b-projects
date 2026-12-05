@@ -36,12 +36,29 @@ def match_choice(wanted_choice: str, options: list[str]) -> str:
 
     Raises `ValueError` instead of silently guessing when nothing matches.
     """
+    if not options:
+        raise ValueError(f"{wanted_choice} is not a valid option!")
+
+    normalized_wanted = normalize_text(wanted_choice)
     normalized_options = [normalize_text(option) for option in options]
 
-    choice, _score = match.extractOne(normalize_text(wanted_choice), normalized_options, score_cutoff=0.5)
+    for index, normalized_option in enumerate(normalized_options):
+        if normalized_wanted == normalized_option:
+            return options[index]
 
-    if choice is None:
+    for index, normalized_option in enumerate(normalized_options):
+        if normalized_wanted and normalized_wanted in normalized_option:
+            return options[index]
+
+    result = match.extractOne(
+        normalized_wanted,
+        normalized_options,
+        score_cutoff=0.5,
+    )
+    if result is None:
         raise ValueError(f"{wanted_choice} is not a valid option!")
+
+    choice, _score = result
     return options[normalized_options.index(choice)]
 
 

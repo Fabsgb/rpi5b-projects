@@ -52,6 +52,7 @@ def browse(
     *,
     timeout: float | None,
     proxy_warning: bool,
+    output_dir: str | None = None,
 ) -> tuple[bool, bytes | None]:
     raw = None
     deadline = monotonic() + timeout if timeout is not None else None
@@ -89,9 +90,9 @@ def browse(
         #-----Uploading picture-----#
         log_event("Uploading the picture", level="INFO")
         refresh_default_timeout()
-        iframe = get_content_frame(page.locator("#app"))
+        iframe = get_content_frame(page.locator("iframe[data-tool='upscale']"))
         refresh_default_timeout()
-        iframe.locator("#file").set_input_files({"name": f"image.jpg", "mimeType": "image/jpeg", "buffer": image})
+        iframe.locator("label[for='file']").set_input_files({"name": f"image.jpg", "mimeType": "image/jpeg", "buffer": image})
 
         #-----Download file-----#
         download_timeout = remaining_timeout_ms(deadline)
@@ -112,6 +113,9 @@ def browse(
         return True, raw
 
     except Exception as e:
+        if output_dir:
+            page.screenshot(path=f"{output_dir}/error_screenshot.png")
+            log_event(f"A screenshot of the error has been saved to {output_dir}/error_screenshot.png", level="ERROR")
         log_event(f"The script encounterd an unexcpected error: \n{e}", level="ERROR")
         return False, raw
 
@@ -155,6 +159,18 @@ def run() -> None:
         except Exception as e:
             log_event(f"the image input is neither a path nor a valid base64!", level="ERROR")
             bye(2)
+ 
+    if not args.base64:
+        if args.output_dir is None:
+            image_path = path.join(tmp_path("upscale_pics"), "image.jpg")
+            output_dir = path.dirname(image_path) or "."
+        else:
+            if args.output_dir.endswith(".jpg"):
+                image_path = args.output_dir
+            else:
+                image_path = path.join(args.output_dir, "image.jpg")
+            output_dir = path.dirname(image_path) or "."
+        makedirs(output_dir, exist_ok=True)
 
     with start_browser(
         headless=not args.gui,
@@ -165,6 +181,7 @@ def run() -> None:
             image=image_bytes,
             timeout=args.timeout,
             proxy_warning=bool(args.proxy) and not args.disable_proxy_warning,
+            output_dir=output_dir if not args.base64 else None
         )
     if data[0]:
         if args.base64:

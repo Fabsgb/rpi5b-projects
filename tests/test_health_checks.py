@@ -18,12 +18,12 @@ from ast import parse
 from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 from os import environ, pathsep
+from pathlib import Path
 from runpy import run_path
 from subprocess import CompletedProcess, run
 from sys import executable, path
 from tempfile import TemporaryDirectory
 from unittest import TestCase, main
-from pathlib import Path
 from unittest.mock import patch
 
 

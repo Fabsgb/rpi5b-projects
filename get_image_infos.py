@@ -92,6 +92,7 @@ if __name__ == "__main__":
     args = argument_parser.parse_args()
 
     try:
+        log_event("Starting browser...", level="INFO")
         with start_browser(headless=not args.gui) as camoufox:
             run(camoufox)
     except KeyboardInterrupt:
