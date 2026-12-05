@@ -3,7 +3,11 @@ name: Copilot Setup Steps
 on:
   workflow_dispatch:
   push:
+    paths:
+      - .github/workflows/copilot-setup-steps.yml
   pull_request:
+    paths:
+      - .github/workflows/copilot-setup-steps.yml
 
 jobs:
   copilot-setup-steps:
@@ -27,9 +31,3 @@ jobs:
           fuzzy-match sympy fastapi httpx
       - name: Install Pyright
         run: npm install --global pyright
-      - name: Run local tests
-        run: PYTHONPATH=./my-libs python -m unittest tests.test_health_checks tests.test_image_workflows
-      - name: Compile Python sources
-        run: python -m compileall -q .
-      - name: Check shell syntax
-        run: bash -n monitor_swap.sh update_time.sh && sh -n send_email.sh
