@@ -11,6 +11,8 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v5
+      - name: Create test environment file
+        run: cp .env.example .env
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
