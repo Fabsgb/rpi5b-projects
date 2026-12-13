@@ -34,6 +34,7 @@ PYTHON_SCRIPTS = (
     "get_image_infos.py",
     "image_api.py",
     "image_generator.py",
+    "KA3005P-remote/app.py",
     "upscale_image.py",
 )
 SHELL_CHECKS = {

@@ -30,6 +30,7 @@ Personal automation and utility scripts, primarily for Linux and Raspberry Pi (t
 | [`image_api.py`](image_api.py) | FastAPI endpoint that runs the image generator and returns generated image data. |
 | [`monitor_swap.sh`](monitor_swap.sh) | Monitors Linux swap usage and logs readings above its configured threshold. |
 | [`image_generator.py`](image_generator.py) | Automates image generation, with optional upscaling. |
+| [`KA3005P-remote/app.py`](KA3005P-remote/app.py) | Serves a local web control panel for a Korad KA3005P bench power supply over USB serial. |
 | [`send_email.sh`](send_email.sh) | Interactive shell script for sending an email directly to the recipient's mail server. |
 | [`update_time.sh`](update_time.sh) | Sets the system timezone and enables time synchronization. |
 | [`my-libs/`](my-libs/) | Shared Python helpers for logging, text normalization, temporary paths, and browser automation. |
@@ -41,6 +42,7 @@ Personal automation and utility scripts, primarily for Linux and Raspberry Pi (t
 - The browser image scripts use Camoufox, connect through a proxy at `http://localhost:666`, and read the destination URL from `gen_url` in `scripts/.env`.
 - `auto_report_f2b_email.py` reads `SMTP_PASSWORD` from the environment (or a local `.env` file). Keep credentials private; `.env` is ignored by Git.
 - `image_api.py` currently uses a fixed `SCRIPT_PATH` that may need to be changed for your checkout. Running it directly listens on `0.0.0.0:8000` and provides no authentication; do not expose it to an untrusted network.
+- `KA3005P-remote/app.py` serves a responsive control panel and cached voltage/current history for a Korad KA3005P. Start it with `PYTHONPATH=./my-libs python3 ./KA3005P-remote/app.py --read-only` for status-only access, or configure serial limits and allowed networks for control. It restricts clients and Host headers by default; `--allow-any` disables that protection and should not be used on an untrusted network.
 - `monitor_swap.sh` runs continuously and writes to `/home/server/swap.log` by default. Review its settings and log permissions before starting it.
 - `update_time.sh` requires root privileges and changes the host timezone and NTP setting.
 - Scripts use exit code `0` for complete success, `1` for usable partial results (such as a partial image batch or any failed upscale), and `2` for fatal errors.

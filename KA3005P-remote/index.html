@@ -1,0 +1,952 @@
+<!doctype html>
+<html lang="en" data-type="product" data-radius="soft" data-buttons="solid" data-motion="yes">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="page-type" content="product">
+  <meta name="site-kind" content="tech">
+  <meta name="theme-color" content="#111827">
+  <meta name="description" content="Local web control for the Korad KA3005P bench power supply.">
+  <title>KA3005P: Control the bench power supply</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b1018;
+      --surface: #111827;
+      --surface-strong: #172033;
+      --line: #263249;
+      --text: #eef2f7;
+      --muted: #a8b3c5;
+      --action: #38d6a8;
+      --action-ink: #071711;
+      --danger: #ff7b7b;
+      --warning: #f6bd60;
+      --r-lg: 16px;
+      --r-md: 10px;
+      --r-sm: 8px;
+      --ease: cubic-bezier(.2, .8, .2, 1);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: auto; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font: 16px/1.5 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+    .skip-link {
+      position: fixed;
+      left: 16px;
+      top: -64px;
+      z-index: 20;
+      padding: 10px 14px;
+      border-radius: var(--r-sm);
+      background: var(--text);
+      color: var(--bg);
+    }
+    .skip-link:focus { top: 12px; }
+    .shell {
+      width: min(1120px, calc(100% - 32px));
+      margin-inline: auto;
+    }
+    .topbar {
+      height: 64px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(11, 16, 24, .98);
+    }
+    .topbar-inner {
+      height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+    .brand-mark {
+      width: 38px;
+      height: 38px;
+      flex: 0 0 auto;
+      display: grid;
+      place-items: center;
+      border: 1px solid #40516e;
+      border-radius: var(--r-md);
+      color: var(--action);
+      font: 800 13px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+      box-shadow: inset 0 0 20px rgba(56, 214, 168, .06);
+    }
+    h1 {
+      margin: 0;
+      font-size: 20px;
+      line-height: 1.2;
+      letter-spacing: -.02em;
+    }
+    .connection {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 14px;
+      white-space: nowrap;
+    }
+    .connection-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+    .connection-dot.live {
+      background: var(--action);
+      box-shadow: 0 0 14px rgba(56, 214, 168, .65);
+    }
+
+    main {
+      padding: 24px 0 48px;
+    }
+    .workspace {
+      display: grid;
+      gap: 16px;
+    }
+    .display-grid {
+      display: grid;
+      grid-template-columns: 1.15fr .85fr;
+      gap: 16px;
+    }
+    .panel {
+      border: 1px solid var(--line);
+      border-radius: var(--r-lg);
+      background: var(--surface);
+    }
+    .meter {
+      min-height: 248px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      align-content: center;
+      padding: 24px;
+    }
+    .readout {
+      min-width: 0;
+      border-right: 1px solid var(--line);
+      padding-right: 24px;
+    }
+    .readout + .readout {
+      border-right: 0;
+      padding-right: 0;
+      padding-left: 24px;
+    }
+    .label {
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .value {
+      margin-top: 8px;
+      font: 700 clamp(32px, 5vw, 64px)/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+      letter-spacing: -.07em;
+      white-space: nowrap;
+    }
+    .unit {
+      color: var(--muted);
+      font-size: 18px;
+      letter-spacing: 0;
+    }
+    .state {
+      display: grid;
+      align-content: center;
+      padding: 20px 24px;
+    }
+    .state-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      align-items: center;
+      gap: 12px;
+      min-height: 44px;
+      border-bottom: 1px solid var(--line);
+      color: var(--muted);
+    }
+    .state-row:last-child { border-bottom: 0; }
+    .state-row strong {
+      color: var(--text);
+      font-size: 14px;
+      text-align: right;
+    }
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    .control-panel { padding: 20px 24px 24px; }
+    h2 {
+      margin: 0 0 16px;
+      font-size: 17px;
+      line-height: 1.3;
+    }
+    .field-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .field {
+      min-width: 0;
+    }
+    .field label {
+      display: block;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    input[type="number"] {
+      width: 100%;
+      min-height: 48px;
+      margin-top: 6px;
+      border: 1px solid #344158;
+      border-radius: var(--r-sm);
+      background: #0d1420;
+      color: var(--text);
+      padding: 8px 12px;
+    }
+    input[type="number"]:focus-visible {
+      outline: 2px solid var(--action);
+      outline-offset: 2px;
+    }
+    .button-row {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .btn {
+      min-height: 48px;
+      border: 1px solid #40516e;
+      border-radius: var(--r-sm);
+      background: var(--surface-strong);
+      color: var(--text);
+      padding: 8px 16px;
+      transition: transform 150ms var(--ease), background 150ms var(--ease), border-color 150ms var(--ease);
+    }
+    .btn.primary {
+      border-color: var(--action);
+      background: var(--action);
+      color: var(--action-ink);
+      font-weight: 800;
+    }
+    .btn.danger {
+      border-color: rgba(255, 123, 123, .65);
+      color: var(--danger);
+    }
+    .btn.danger.primary {
+      border-color: var(--danger);
+      background: var(--danger);
+      color: #260707;
+    }
+    .btn:focus-visible,
+    .flag:focus-visible {
+      outline: 2px solid var(--action);
+      outline-offset: 3px;
+    }
+    .flag input:focus-visible {
+      outline: 2px solid var(--action);
+      outline-offset: 3px;
+    }
+    .btn[disabled], input[disabled] { opacity: .48; cursor: not-allowed; }
+    .btn:not([disabled]):active { transform: translateY(1px) scale(.985); }
+    .flags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .flag {
+      min-height: 44px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: transparent;
+      color: var(--muted);
+      padding: 8px 14px;
+      transition: border-color 150ms var(--ease), color 150ms var(--ease), background 150ms var(--ease);
+    }
+    .flag.active {
+      border-color: rgba(255, 123, 123, .55);
+      background: rgba(255, 123, 123, .08);
+      color: var(--danger);
+    }
+    .chart-panel { padding: 20px 24px 24px; }
+    .profile-panel { padding: 20px 24px 24px; }
+    .profile-controls {
+      display: grid;
+      grid-template-columns: minmax(180px, 1fr) 2fr;
+      align-items: end;
+      gap: 12px;
+    }
+    .profile-actions {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      margin-top: 0;
+    }
+    .chart-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .chart-head h2 { margin: 0; }
+    #chart { display: block; width: 100%; height: 260px; }
+    .opts-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 16px;
+    }
+    select {
+      width: 100%;
+      min-height: 48px;
+      margin-top: 6px;
+      border: 1px solid #344158;
+      border-radius: var(--r-sm);
+      background: #0d1420;
+      color: var(--text);
+      padding: 8px 12px;
+    }
+    select:focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
+    .flag.series-v.active {
+      border-color: rgba(56, 214, 168, .6);
+      background: rgba(56, 214, 168, .08);
+      color: var(--action);
+    }
+    .flag.series-a.active {
+      border-color: rgba(246, 189, 96, .6);
+      background: rgba(246, 189, 96, .08);
+      color: var(--warning);
+    }
+    @media (max-width: 760px) {
+      .chart-panel, .profile-panel { padding: 16px; }
+      #chart { height: 220px; }
+      .profile-controls { grid-template-columns: 1fr; }
+      .profile-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 0; }
+    }
+    @media (max-width: 420px) {
+      .opts-grid { grid-template-columns: 1fr; }
+    }
+    .prot { margin-top: 16px; }
+    .note {
+      margin: 12px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .readonly {
+      margin: 12px 0 0;
+      color: var(--warning);
+      font-size: 14px;
+    }
+    #err {
+      min-height: 24px;
+      margin: 16px 0 0;
+      color: var(--danger);
+      font-size: 14px;
+    }
+
+    [data-enter] .value,
+    [data-enter] h1 {
+      animation: enter-in 700ms var(--ease) both;
+    }
+    [data-enter] .panel {
+      animation: panel-in 900ms var(--ease) both;
+    }
+    @keyframes enter-in {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes panel-in {
+      from { opacity: 0; transform: scale(.985); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .btn:not([disabled]):hover {
+        transform: translateY(-1px);
+        border-color: #6a7f9e;
+        background: #1b263a;
+      }
+      .btn.primary:not([disabled]):hover {
+        border-color: var(--action);
+        background: #62dfba;
+      }
+      .btn.danger.primary:not([disabled]):hover {
+        border-color: var(--danger);
+        background: #ff9999;
+      }
+      .flag:hover { border-color: #5f7397; }
+    }
+
+    @media (max-width: 760px) {
+      .shell { width: calc(100% - 32px); }
+      main { padding-top: 16px; }
+      .display-grid, .controls { grid-template-columns: 1fr; }
+      .meter { min-height: 200px; padding: 20px 16px; }
+      .readout { padding-right: 16px; }
+      .readout + .readout { padding-left: 16px; }
+      .value { font-size: clamp(26px, 8vw, 38px); }
+      .field-grid { grid-template-columns: 1fr 1fr; }
+      .button-row { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 420px) {
+      .shell { width: calc(100% - 24px); }
+      .topbar-inner { height: 56px; }
+      .topbar { height: 56px; }
+      .brand-mark { width: 34px; height: 34px; }
+      h1 { font-size: 18px; }
+      .connection { font-size: 13px; }
+      .field-grid { grid-template-columns: 1fr; }
+      .meter { grid-template-columns: 1fr 1fr; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#top">Skip to content</a>
+  <header class="topbar">
+    <div class="shell topbar-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">PS</span>
+        <h1>KA3005P Control</h1>
+      </div>
+      <div class="connection" role="status" aria-live="polite">
+        <span id="dot" class="connection-dot"></span>
+        <span id="connectionText">Disconnected</span>
+      </div>
+    </div>
+  </header>
+
+  <main id="top" class="shell" data-enter>
+    <div class="workspace">
+      <section class="display-grid" aria-label="Live readings">
+        <div class="panel meter">
+          <div class="readout">
+            <div class="label">Voltage</div>
+            <div class="value"><span id="vout">-.-</span> <span class="unit">V</span></div>
+          </div>
+          <div class="readout">
+            <div class="label">Current</div>
+            <div class="value"><span id="iout">-.---</span> <span class="unit">A</span></div>
+          </div>
+        </div>
+        <aside class="panel state" aria-label="Supply status">
+          <div class="state-row"><span>Device</span><strong id="idn">--</strong></div>
+          <div class="state-row"><span>Mode</span><strong id="mode">--</strong></div>
+          <div class="state-row"><span>Output</span><strong id="outputState">--</strong></div>
+          <div class="state-row"><span>Power</span><strong id="pw">-- W</strong></div>
+        </aside>
+      </section>
+
+      <section class="panel chart-panel" aria-label="History">
+        <div class="chart-head">
+          <h2>History</h2>
+          <div class="flags">
+            <label class="flag series-v"><input type="checkbox" id="showV" checked> Voltage</label>
+            <label class="flag series-a"><input type="checkbox" id="showA" checked> Current</label>
+          </div>
+        </div>
+        <canvas id="chart" role="img" aria-label="Line chart of output voltage and current over time"></canvas>
+        <div class="opts-grid">
+          <div class="field"><label for="winSel">Time window</label><select id="winSel"></select></div>
+          <div class="field"><label for="pollSel">Browser refresh</label><select id="pollSel"></select></div>
+          <div class="field"><label for="sampSel">Supply sampling (Pi)</label><select id="sampSel"></select></div>
+        </div>
+        <p class="note" id="rateNote"></p>
+      </section>
+
+      <section class="panel profile-panel" aria-label="Saved profiles">
+        <h2>Saved profiles</h2>
+        <div class="profile-controls">
+          <div class="field">
+            <label for="profileSel">Active profile</label>
+            <select id="profileSel" aria-label="Switch saved profile"></select>
+          </div>
+          <div class="button-row profile-actions">
+            <button class="btn" id="saveProfile" type="button">Save current</button>
+            <button class="btn" id="newProfile" type="button">New slot</button>
+            <button class="btn" id="renameProfile" type="button">Rename</button>
+            <button class="btn danger" id="deleteProfile" type="button">Delete</button>
+          </div>
+        </div>
+        <p class="note">Changes you apply are saved to the active profile automatically. Switching or deleting the active profile turns the output off; at least one slot must remain.</p>
+      </section>
+
+      <section class="controls" aria-label="Configure supply">
+        <div class="panel control-panel">
+          <h2>Set output values</h2>
+          <div class="field-grid">
+            <div class="field">
+              <label for="vin" id="vlab">Voltage setpoint (V)</label>
+              <input id="vin" type="number" step="0.01" min="0" inputmode="decimal" data-w>
+            </div>
+            <div class="field">
+              <label for="iin" id="ilab">Current setpoint (A)</label>
+              <input id="iin" type="number" step="0.001" min="0" inputmode="decimal" data-w>
+            </div>
+          </div>
+          <div class="button-row">
+            <button class="btn" id="setV" type="button" data-w>Set voltage</button>
+            <button class="btn" id="setI" type="button" data-w>Set current</button>
+          </div>
+          <div class="button-row">
+            <button class="btn primary" id="out" type="button" data-w>Turn output on</button>
+          </div>
+        </div>
+
+        <div class="panel control-panel">
+          <h2>Protection</h2>
+          <div class="flags">
+            <label class="flag"><input type="checkbox" id="ovp" data-w> OVP</label>
+            <label class="flag"><input type="checkbox" id="ocp" data-w> OCP</label>
+            <label class="flag"><input type="checkbox" id="beep" data-w> Beeper</label>
+          </div>
+          <div class="field-grid prot">
+            <div class="field">
+              <label for="ovpIn">OVP threshold (V)</label>
+              <input id="ovpIn" type="number" step="0.01" min="0" max="30" inputmode="decimal" data-w>
+            </div>
+            <div class="field">
+              <label for="ocpIn">OCP threshold (A)</label>
+              <input id="ocpIn" type="number" step="0.001" min="0" max="5" inputmode="decimal" data-w>
+            </div>
+          </div>
+          <div class="button-row">
+            <button class="btn" id="setOvp" type="button" data-w>Set OVP</button>
+            <button class="btn" id="setOcp" type="button" data-w>Set OCP</button>
+          </div>
+          <p class="note" id="protNote"></p>
+          <p class="readonly" id="ro" hidden>Read-only mode: changes are disabled.</p>
+        </div>
+      </section>
+
+      <p id="err" role="alert"></p>
+    </div>
+  </main>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    let S = null;
+    let busy = false;
+
+    async function api(path, body) {
+      const r = await fetch(path, body ? {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify(body)
+      } : {});
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        throw new Error(typeof j.detail === "string" ? j.detail : `Error ${r.status}`);
+      }
+      return j;
+    }
+
+    function renderSlots(data) {
+      const sel = $("profileSel");
+      sel.replaceChildren();
+      for (const slot of data.slots) {
+        sel.add(new Option(slot.name, slot.id));
+      }
+      sel.value = data.active_slot;
+      sel.disabled = Boolean(S && S.read_only);
+      $("deleteProfile").disabled = data.slots.length <= 1 || Boolean(S && S.read_only);
+    }
+
+    async function refreshSlots() {
+      renderSlots(await api("/api/slots"));
+    }
+
+    async function slotAction(body) {
+      busy = true;
+      try {
+        const result = await api("/api/slots", body);
+        renderSlots(result);
+        if (result.state) render(result.state);
+        else showErr("");
+      } catch (e) {
+        showErr(e.message);
+        try {
+          await refreshSlots();
+        } catch (refreshError) {
+          showErr(`${e.message}; could not refresh slots: ${refreshError.message}`);
+        }
+      } finally {
+        busy = false;
+      }
+    }
+
+    function showErr(message) {
+      $("err").textContent = message || "";
+      $("err").hidden = !message;
+    }
+
+    function put(id, value) {
+      if (document.activeElement !== $(id)) $(id).value = value;
+    }
+
+    function render(s) {
+      S = s;
+      showErr("");
+      $("dot").className = "connection-dot live";
+      $("connectionText").textContent = "Connected";
+      $("idn").textContent = s.idn || "Connected";
+      $("vout").textContent = s.vout.toFixed(2);
+      $("iout").textContent = s.iout.toFixed(3);
+      $("pw").textContent = `${s.power.toFixed(2)} W`;
+      $("mode").textContent = s.output ? s.mode : "OFF";
+      $("outputState").textContent = s.output ? "ON" : "OFF";
+      $("out").textContent = s.output
+        ? "Turn output off"
+        : "Turn output on";
+      $("out").className = s.output ? "btn primary danger" : "btn primary";
+
+      put("vin", s.vset.toFixed(2));
+      put("iin", s.iset.toFixed(3));
+      $("vin").max = s.limits.vmax;
+      $("iin").max = s.limits.imax;
+      $("vlab").textContent = `Voltage setpoint (V), max. ${s.limits.vmax}`;
+      $("ilab").textContent = `Current setpoint (A), max. ${s.limits.imax}`;
+
+      for (const k of ["ovp", "ocp", "beep"]) {
+        $(k).checked = s[k];
+        $(k).closest(".flag").classList.toggle("active", s[k]);
+      }
+      const known = (v, digits, unit) => v === null ? "unknown" : `${v.toFixed(digits)} ${unit}`;
+      $("protNote").textContent =
+        `The supply cannot report these thresholds. Last set from this app: OVP ${known(s.ovp_value, 2, "V")}, OCP ${known(s.ocp_value, 3, "A")}.`;
+      document.querySelectorAll("[data-w]").forEach(element => {
+        element.disabled = s.read_only;
+      });
+      $("profileSel").disabled = s.read_only;
+      $("ro").hidden = !s.read_only;
+      syncSettings(s);
+    }
+
+    async function act(fn) {
+      busy = true;
+      try {
+        render(await fn());
+      } catch (e) {
+        showErr(e.message);
+      } finally {
+        busy = false;
+      }
+    }
+
+    async function poll() {
+      if (busy) return;
+      busy = true;
+      try {
+        render(await api("/api/state"));
+      } catch (e) {
+        $("dot").className = "connection-dot";
+        $("connectionText").textContent = "Disconnected";
+        showErr(e.message);
+      } finally {
+        busy = false;
+      }
+    }
+
+    $("setV").onclick = () => act(() => api("/api/set", {
+      voltage: parseFloat($("vin").value)
+    }));
+    $("setI").onclick = () => act(() => api("/api/set", {
+      current: parseFloat($("iin").value)
+    }));
+    $("setOvp").onclick = () => act(() => api("/api/protection", {
+      ovp_value: parseFloat($("ovpIn").value)
+    }));
+    $("setOcp").onclick = () => act(() => api("/api/protection", {
+      ocp_value: parseFloat($("ocpIn").value)
+    }));
+    $("out").onclick = () => S && act(() => api("/api/output", {
+      on: !S.output
+    }));
+    $("profileSel").onchange = () => slotAction({
+      action: "switch",
+      slot_id: $("profileSel").value
+    });
+    $("saveProfile").onclick = () => slotAction({action: "save"});
+    $("newProfile").onclick = () => {
+      const name = prompt("Name for the new slot");
+      if (name !== null) slotAction({action: "create", name});
+    };
+    $("renameProfile").onclick = () => {
+      const current = $("profileSel").selectedOptions[0]?.textContent || "";
+      const name = prompt("Rename active slot", current);
+      if (name !== null) slotAction({
+        action: "rename",
+        slot_id: $("profileSel").value,
+        name
+      });
+    };
+    $("deleteProfile").onclick = () => {
+      const name = $("profileSel").selectedOptions[0]?.textContent || "this slot";
+      if (confirm(`Delete "${name}"? This cannot be undone.`)) {
+        slotAction({action: "delete", slot_id: $("profileSel").value});
+      }
+    };
+
+    const enterActions = {
+      vin: "setV",
+      iin: "setI",
+      ovpIn: "setOvp",
+      ocpIn: "setOcp",
+    };
+
+    document.querySelectorAll("input, select").forEach(field => {
+      field.addEventListener("keydown", event => {
+        if (event.key !== "Enter" || event.repeat || field.disabled) return;
+        event.preventDefault();
+        field.blur();
+
+        if (enterActions[field.id]) {
+          $(enterActions[field.id]).click();
+        } else if (field.type === "checkbox") {
+          field.checked = !field.checked;
+          field.dispatchEvent(new Event("change", {bubbles: true}));
+        } else if (field.tagName === "SELECT") {
+          field.dispatchEvent(new Event("change", {bubbles: true}));
+        }
+      });
+    });
+
+    for (const k of ["ovp", "ocp", "beep"]) {
+      $(k).onchange = () => act(() => api("/api/flags", {
+        [k]: $(k).checked
+      }));
+    }
+
+    // ---------- History chart ----------
+    const store = {
+      get(key, fallback) {
+        try {
+          const v = localStorage.getItem("ka3005p." + key);
+          return v === null ? fallback : JSON.parse(v);
+        } catch { return fallback; }
+      },
+      set(key, value) {
+        try { localStorage.setItem("ka3005p." + key, JSON.stringify(value)); } catch {}
+      }
+    };
+    const css = getComputedStyle(document.documentElement);
+    const col = {
+      v: css.getPropertyValue("--action").trim(),
+      a: css.getPropertyValue("--warning").trim(),
+      line: css.getPropertyValue("--line").trim(),
+      muted: css.getPropertyValue("--muted").trim()
+    };
+    const WINDOWS = [15, 30, 60, 120, 300, 600, 1800, 3600];
+    const POLLS = [250, 500, 1000, 2000, 5000];
+    const SAMPLES = [200, 250, 500, 1000, 2000];
+    const msLabel = v => v >= 1000 ? `${v / 1000} s` : `${v} ms`;
+    const secLabel = v => v >= 60 ? `${v / 60} min` : `${v} s`;
+    let pts = [];        // [unix time, volts, amps], newest last
+    let sinceT = 0;      // time of the newest sample the browser already has
+    let meta = null;     // last history reply without the points
+    let winSec = store.get("win", 60);
+    let pollMs = store.get("poll", 1000);
+    let histBusy = false;
+    let timer = null;
+
+    function fillSelect(id, values, current, label) {
+      const sel = $(id);
+      sel.innerHTML = "";
+      for (const v of [...new Set([...values, current])].sort((a, b) => a - b)) {
+        sel.add(new Option(label(v), v));
+      }
+      sel.value = current;
+    }
+
+    function updateNote() {
+      if (!S) return;
+      let t = `Supply to Pi: every ${msLabel(S.sample_ms)} requested`;
+      if (meta && meta.actual_ms) {
+        t += `, measured ${Math.round(meta.actual_ms)} ms`;
+        if (meta.actual_ms > S.sample_ms * 1.3) t += " (limited by the serial link)";
+      }
+      t += `. Pi to browser: every ${msLabel(pollMs)}. The sampling rate applies to all connected browsers.`;
+      $("rateNote").textContent = t;
+    }
+
+    function syncSettings(s) {
+      if (document.activeElement !== $("sampSel") && Number($("sampSel").value) !== s.sample_ms) {
+        fillSelect("sampSel", SAMPLES, s.sample_ms, msLabel);
+      }
+      updateNote();
+    }
+
+    function syncPills() {
+      for (const id of ["showV", "showA"]) {
+        $(id).closest(".flag").classList.toggle("active", $(id).checked);
+      }
+    }
+
+    function applyMeta(m) {
+      const first = !meta || meta.history_s !== m.history_s;
+      meta = {history_s: m.history_s, sample_ms: m.sample_ms, actual_ms: m.actual_ms};
+      if (first) {
+        const allowed = WINDOWS.filter(w => w <= m.history_s);
+        if (!allowed.includes(winSec)) winSec = allowed.filter(w => w <= winSec).pop() || allowed[0];
+        fillSelect("winSel", allowed, winSec, secLabel);
+      }
+    }
+
+    function niceStep(max) {
+      const raw = Math.max(max, 1e-9) / 4;
+      const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+      const f = raw / mag;
+      return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * mag;
+    }
+    const fmtTick = v => String(Number(v.toFixed(3)));
+
+    function draw() {
+      const cv = $("chart");
+      const w = cv.clientWidth, h = cv.clientHeight;
+      if (!w || !h) return;
+      const dpr = window.devicePixelRatio || 1;
+      if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
+        cv.width = Math.round(w * dpr);
+        cv.height = Math.round(h * dpr);
+      }
+      const c = cv.getContext("2d");
+      c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      c.clearRect(0, 0, w, h);
+      const showV = $("showV").checked, showA = $("showA").checked;
+      const padL = showV ? 48 : 20, padR = showA ? 48 : 20, padT = 10, padB = 26;
+      const pw = w - padL - padR, ph = h - padT - padB;
+      if (pw < 40 || ph < 40) return;
+      c.font = "12px system-ui, sans-serif";
+      c.textBaseline = "middle";
+
+      const tEnd = pts.length ? pts[pts.length - 1][0] : 0;
+      const tStart = tEnd - winSec;
+      let k = pts.findIndex(p => p[0] >= tStart);
+      if (k < 0) k = pts.length;
+      const vis = pts.slice(Math.max(0, k - 1));   // one point before the window keeps the line continuous
+      let vMax = 0, aMax = 0;
+      for (const p of vis) {
+        if (p[1] > vMax) vMax = p[1];
+        if (p[2] > aMax) aMax = p[2];
+      }
+      const vStep = niceStep(Math.max(vMax * 1.05, 1)), aStep = niceStep(Math.max(aMax * 1.05, 0.1));
+      const vTop = vStep * 4, aTop = aStep * 4;
+
+      c.lineWidth = 1;
+      for (let i = 0; i <= 4; i++) {
+        const y = padT + ph - (ph * i) / 4;
+        c.strokeStyle = col.line;
+        c.beginPath(); c.moveTo(padL, y); c.lineTo(padL + pw, y); c.stroke();
+        if (showV) { c.textAlign = "right"; c.fillStyle = col.v; c.fillText(`${fmtTick(vStep * i)} V`, padL - 6, y); }
+        if (showA) { c.textAlign = "left"; c.fillStyle = col.a; c.fillText(`${fmtTick(aStep * i)} A`, padL + pw + 6, y); }
+      }
+      const step = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600].find(s => winSec / s <= 6);
+      c.textAlign = "center";
+      for (let s = 0; s <= winSec; s += step) {
+        const x = padL + pw - (s / winSec) * pw;
+        c.globalAlpha = 0.5; c.strokeStyle = col.line;
+        c.beginPath(); c.moveTo(x, padT); c.lineTo(x, padT + ph); c.stroke();
+        c.globalAlpha = 1; c.fillStyle = col.muted;
+        c.fillText(s === 0 ? "now" : `-${s >= 120 && s % 60 === 0 ? s / 60 + " min" : s + " s"}`, x, padT + ph + 14);
+      }
+
+      if (!showV && !showA) {
+        c.fillStyle = col.muted; c.fillText("Select a series above", padL + pw / 2, padT + ph / 2);
+        return;
+      }
+      if (!vis.length) {
+        c.fillStyle = col.muted; c.fillText("Waiting for data...", padL + pw / 2, padT + ph / 2);
+        return;
+      }
+      const gap = Math.max(1, 4 * ((meta && (meta.actual_ms || meta.sample_ms)) || 250) / 1000);
+      const r = Math.min(3, Math.max(1.3, pw / vis.length / 2.2));
+      const list = [];
+      if (showV) list.push([1, vTop, col.v]);
+      if (showA) list.push([2, aTop, col.a]);
+      c.save();
+      c.beginPath(); c.rect(padL, padT, pw, ph); c.clip();
+      for (const [idx, top, color] of list) {
+        const X = p => padL + ((p[0] - tStart) / winSec) * pw;
+        const Y = p => padT + ph - (p[idx] / top) * ph;
+        c.strokeStyle = color; c.fillStyle = color; c.lineWidth = 2; c.lineJoin = "round";
+        c.beginPath();
+        let prev = null;
+        for (const p of vis) {
+          if (prev === null || p[0] - prev > gap) c.moveTo(X(p), Y(p)); else c.lineTo(X(p), Y(p));
+          prev = p[0];
+        }
+        c.stroke();
+        for (const p of vis) { c.beginPath(); c.arc(X(p), Y(p), r, 0, Math.PI * 2); c.fill(); }
+      }
+      c.restore();
+    }
+
+    async function pollHistory() {
+      if (histBusy) return;
+      histBusy = true;
+      try {
+        const h = await api(`/api/history?since=${sinceT}`);
+        applyMeta(h);
+        if (h.points.length) {
+          pts = pts.concat(h.points);
+          sinceT = pts[pts.length - 1][0];
+          const lim = sinceT - h.history_s - 5;
+          let k = 0;
+          while (k < pts.length && pts[k][0] < lim) k++;
+          if (k) pts = pts.slice(k);
+        }
+        updateNote();
+        draw();
+      } catch (e) {
+        // Connection problems are already shown by poll().
+      } finally {
+        histBusy = false;
+      }
+    }
+
+    function tickAll() { poll(); pollHistory(); }
+    function schedule() { clearInterval(timer); timer = setInterval(tickAll, pollMs); }
+
+    $("showV").checked = store.get("showV", true);
+    $("showA").checked = store.get("showA", true);
+    syncPills();
+    for (const id of ["showV", "showA"]) {
+      $(id).onchange = () => { store.set(id, $(id).checked); syncPills(); draw(); };
+    }
+    fillSelect("winSel", [winSec], winSec, secLabel);
+    fillSelect("pollSel", POLLS, pollMs, msLabel);
+    fillSelect("sampSel", SAMPLES, 250, msLabel);
+    $("winSel").onchange = () => { winSec = Number($("winSel").value); store.set("win", winSec); draw(); };
+    $("pollSel").onchange = () => {
+      pollMs = Number($("pollSel").value);
+      store.set("poll", pollMs);
+      schedule();
+      updateNote();
+    };
+    $("sampSel").onchange = () => api("/api/settings", {sample_ms: Number($("sampSel").value)})
+      .then(() => poll()).catch(e => showErr(e.message));
+    if (window.ResizeObserver) new ResizeObserver(draw).observe($("chart"));
+    else window.addEventListener("resize", draw);
+
+    refreshSlots().catch(e => showErr(e.message));
+    schedule();
+    tickAll();
+  </script>
+</body>
+</html>
